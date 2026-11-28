@@ -24,7 +24,7 @@ Docker Compose services on one private network. Every connection uses TLS, with 
 | `ml` | Flask, scikit-learn | `POST /train`, `GET /clusters` (K-Means) | none |
 | `nodered` | Node-RED + dashboard | Operator dashboard, editor login | 1880 (HTTPS) |
 
-Full design: [design-plan.md](design-plan.md). Processor details: [processor/PLAN.md](processor/PLAN.md).
+Full design: [design-plan.md](design-plan.md). Processor details: [processor/PLAN.md](processor/PLAN.md). Architecture decisions (for the report): [docs/architecture-decisions.md](docs/architecture-decisions.md).
 
 ## Install
 
@@ -140,6 +140,7 @@ python scripts/infra_tests.py listen --expect 19856    # with: python client1/pu
 docker-compose.yml      the cloud services
 .env.example            variables (setup.sh creates .env from it)
 design-plan.md          solution design
+docs/architecture-decisions.md   architecture decisions and their evidence (for the report)
 scripts/                setup, run, certificates, .env, EDA, infrastructure tests, mock data
 certs/                  TLS certificates (generated locally, never committed)
 mosquitto/config/       mosquitto.conf, acl, entrypoint.sh
