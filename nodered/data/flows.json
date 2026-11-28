@@ -118,7 +118,7 @@
   {
     "id": "tab_map",
     "type": "ui_tab",
-    "name": "Map",
+    "name": "Map & Station Profiles",
     "icon": "",
     "order": 3,
     "disabled": false,
@@ -187,7 +187,7 @@
   {
     "id": "grp_stations",
     "type": "ui_group",
-    "name": "Top Stations",
+    "name": "Station Utilisation (per station and user type)",
     "tab": "tab_historical",
     "order": 7,
     "disp": true,
@@ -207,11 +207,11 @@
   {
     "id": "grp_map_main",
     "type": "ui_group",
-    "name": "Station Map",
+    "name": "Station map (colour = profile, black = flagged data)",
     "tab": "tab_map",
     "order": 1,
-    "disp": false,
-    "width": 12,
+    "disp": true,
+    "width": 14,
     "collapse": false
   },
   {
@@ -316,7 +316,7 @@
     "order": 1,
     "width": 12,
     "height": 2,
-    "format": "<div style=\"display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;\">\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">Start Date</label>\n    <input type=\"date\" ng-model=\"filter.startDate\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n  </div>\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">End Date</label>\n    <input type=\"date\" ng-model=\"filter.endDate\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n  </div>\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">Granularity</label>\n    <select ng-model=\"filter.granularity\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n      <option value=\"hourly\">Hourly</option>\n      <option value=\"daily\">Daily</option>\n      <option value=\"weekly\">Weekly</option>\n    </select>\n  </div>\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">Quality Flag</label>\n    <select ng-model=\"filter.qualityFlag\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n      <option value=\"OK\">OK</option>\n      <option value=\"ALL\">ALL</option>\n      <option value=\"MISSING_END\">MISSING_END</option>\n      <option value=\"MISSING_START\">MISSING_START</option>\n      <option value=\"INVALID_DURATION\">INVALID_DURATION</option>\n      <option value=\"OUT_OF_AREA\">OUT_OF_AREA</option>\n      <option value=\"OUTLIER_SHORT\">OUTLIER_SHORT</option>\n      <option value=\"OUTLIER_LONG\">OUTLIER_LONG</option>\n      <option value=\"NEVER_ENDED\">NEVER_ENDED</option>\n    </select>\n  </div>\n  <div>\n    <button class=\"md-raised md-button md-primary\" ng-click=\"sendFilter()\" style=\"margin:0; background:#1f77b4; color:#fff;\">\n      Apply\n    </button>\n  </div>\n</div>\n<script>\n(function(scope) {\n  function day(d) {\n    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);\n  }\n  scope.filter = scope.filter || {\n    startDate: new Date(2024, 2, 13),\n    endDate: new Date(2024, 2, 22),\n    granularity: 'daily',\n    qualityFlag: 'OK'\n  };\n  scope.sendFilter = function() {\n    scope.send({\n      payload: {\n        start_date: day(scope.filter.startDate) + ' 00:00:00',\n        end_date: day(scope.filter.endDate) + ' 23:59:59',\n        granularity: scope.filter.granularity,\n        quality_flag: scope.filter.qualityFlag\n      }\n    });\n  };\n})(scope);\n</script>\n",
+    "format": "<div style=\"display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;\">\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">Start Date</label>\n    <input type=\"date\" ng-model=\"filter.startDate\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n  </div>\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">End Date</label>\n    <input type=\"date\" ng-model=\"filter.endDate\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n  </div>\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">Granularity</label>\n    <select ng-model=\"filter.granularity\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n      <option value=\"hourly\">Hourly (timeline)</option>\n      <option value=\"daily\">Daily</option>\n      <option value=\"weekly\">Day of week (avg per day)</option>\n      <option value=\"hourofday\">Hour of day (avg per day)</option>\n    </select>\n  </div>\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">Quality Flag</label>\n    <select ng-model=\"filter.qualityFlag\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n      <option value=\"OK\">OK</option>\n      <option value=\"ALL\">ALL</option>\n      <option value=\"MISSING_END\">MISSING_END</option>\n      <option value=\"MISSING_START\">MISSING_START</option>\n      <option value=\"INVALID_DURATION\">INVALID_DURATION</option>\n      <option value=\"OUT_OF_AREA\">OUT_OF_AREA</option>\n      <option value=\"OUTLIER_SHORT\">OUTLIER_SHORT</option>\n      <option value=\"OUTLIER_LONG\">OUTLIER_LONG</option>\n      <option value=\"NEVER_ENDED\">NEVER_ENDED</option>\n    </select>\n  </div>\n  <div>\n    <button class=\"md-raised md-button md-primary\" ng-click=\"sendFilter()\" style=\"margin:0; background:#1f77b4; color:#fff;\">\n      Apply\n    </button>\n  </div>\n</div>\n<script>\n(function(scope) {\n  function day(d) {\n    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);\n  }\n  scope.filter = scope.filter || {\n    startDate: new Date(2024, 2, 13),\n    endDate: new Date(2024, 2, 22),\n    granularity: 'daily',\n    qualityFlag: 'OK'\n  };\n  scope.sendFilter = function() {\n    scope.send({\n      payload: {\n        start_date: day(scope.filter.startDate) + ' 00:00:00',\n        end_date: day(scope.filter.endDate) + ' 23:59:59',\n        granularity: scope.filter.granularity,\n        quality_flag: scope.filter.qualityFlag\n      }\n    });\n  };\n})(scope);\n</script>\n",
     "storeOutMessages": false,
     "fwdInMessages": false,
     "resendOnRefresh": false,
@@ -335,7 +335,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Dispatch Queries",
-    "func": "// A filter from the form is kept; the periodic refresh (empty payload) reuses it.\nvar p = msg.payload || {};\nif (p.start_date) flow.set('filters', p);\nelse p = flow.get('filters') || {};\nvar start_date = p.start_date || '2024-03-13 00:00:00';\nvar end_date = p.end_date || '2024-03-22 23:59:59';\nvar quality_flag = p.quality_flag || 'OK';\nvar granularity = p.granularity || 'daily';\n\nvar params = {\n    start_date: start_date,\n    end_date: end_date,\n    quality_flag: quality_flag\n};\n\nvar time_fmt = \"%Y-%m-%d\";\nif (granularity === 'hourly') time_fmt = \"%Y-%m-%d %H:00\";\nelse if (granularity === 'weekly') time_fmt = \"%Y-%U\";\n\nvar q1_sql = \"SELECT DATE_FORMAT(started_at, '\" + time_fmt + \"') AS time_bucket, \" +\n    \"member_casual, COUNT(*) AS trip_count \" +\n    \"FROM trips \" +\n    \"WHERE started_at >= :start_date AND started_at <= :end_date \" +\n    \"AND (quality_flag = :quality_flag OR :quality_flag = 'ALL') \" +\n    \"GROUP BY time_bucket, member_casual \" +\n    \"ORDER BY time_bucket ASC;\";\n\nvar q2_sql = \"SELECT DATE_FORMAT(started_at, '%Y-%m-%d') AS trip_date, \" +\n    \"ROUND(COALESCE(SUM(energy_kwh), 0), 2) AS total_energy_kwh, \" +\n    \"ROUND(COALESCE(AVG(energy_kwh), 0), 3) AS avg_energy_kwh, \" +\n    \"COUNT(*) AS ebike_trips \" +\n    \"FROM trips \" +\n    \"WHERE rideable_type = 'electric_bike' \" +\n    \"AND started_at >= :start_date AND started_at <= :end_date \" +\n    \"AND (quality_flag = :quality_flag OR :quality_flag = 'ALL') \" +\n    \"GROUP BY trip_date \" +\n    \"ORDER BY trip_date ASC;\";\n\nvar q3_sql = \"SELECT member_casual, COUNT(*) AS total_trips, \" +\n    \"ROUND(COALESCE(SUM(duration_s), 0) / 3600.0, 1) AS total_hours, \" +\n    \"ROUND(COALESCE(AVG(duration_s), 0) / 60.0, 1) AS avg_duration_min, \" +\n    \"SUM(CASE WHEN duration_s < 300 THEN 1 ELSE 0 END) AS under_5m, \" +\n    \"SUM(CASE WHEN duration_s BETWEEN 300 AND 899 THEN 1 ELSE 0 END) AS m5_to_15m, \" +\n    \"SUM(CASE WHEN duration_s BETWEEN 900 AND 1799 THEN 1 ELSE 0 END) AS m15_to_30m, \" +\n    \"SUM(CASE WHEN duration_s BETWEEN 1800 AND 3599 THEN 1 ELSE 0 END) AS m30_to_60m, \" +\n    \"SUM(CASE WHEN duration_s >= 3600 THEN 1 ELSE 0 END) AS over_60m \" +\n    \"FROM trips \" +\n    \"WHERE started_at >= :start_date AND started_at <= :end_date \" +\n    \"AND (quality_flag = :quality_flag OR :quality_flag = 'ALL') \" +\n    \"GROUP BY member_casual;\";\n\nvar q4_sql = \"SELECT \" +\n    \"CASE \" +\n    \"  WHEN TIME(started_at) BETWEEN '07:00:00' AND '09:59:59' THEN 'Morning (07-10h)' \" +\n    \"  WHEN TIME(started_at) BETWEEN '10:00:00' AND '15:59:59' THEN 'Midday (10-16h)' \" +\n    \"  WHEN TIME(started_at) BETWEEN '16:00:00' AND '18:59:59' THEN 'Evening (16-19h)' \" +\n    \"  ELSE 'Night (19-07h)' \" +\n    \"END AS time_window, \" +\n    \"COUNT(*) AS trip_count, \" +\n    \"ROUND(COALESCE(AVG(duration_s), 0) / 60.0, 1) AS avg_duration_min, \" +\n    \"ROUND(COALESCE(SUM(energy_kwh), 0), 2) AS total_kwh \" +\n    \"FROM trips \" +\n    \"WHERE started_at >= :start_date AND started_at <= :end_date \" +\n    \"AND (quality_flag = :quality_flag OR :quality_flag = 'ALL') \" +\n    \"GROUP BY time_window \" +\n    \"ORDER BY time_window ASC;\";\n\nvar q5_sql = \"SELECT DATE_FORMAT(started_at, '%Y-%m-%d') AS trip_date, member_casual, \" +\n    \"ROUND(COALESCE(SUM(cost_usd), 0), 2) AS total_revenue_usd, \" +\n    \"ROUND(COALESCE(AVG(cost_usd), 0), 2) AS avg_cost_usd \" +\n    \"FROM trips \" +\n    \"WHERE started_at >= :start_date AND started_at <= :end_date \" +\n    \"AND (quality_flag = :quality_flag OR :quality_flag = 'ALL') \" +\n    \"GROUP BY trip_date, member_casual \" +\n    \"ORDER BY trip_date ASC, member_casual;\";\n\nvar q6_sql = \"SELECT COALESCE(start_station_name, 'Unknown Station') AS station_name, \" +\n    \"COUNT(*) AS departures, \" +\n    \"SUM(CASE WHEN rideable_type = 'electric_bike' THEN 1 ELSE 0 END) AS ebike_departures, \" +\n    \"SUM(CASE WHEN member_casual = 'member' THEN 1 ELSE 0 END) AS member_departures \" +\n    \"FROM trips \" +\n    \"WHERE started_at >= :start_date AND started_at <= :end_date \" +\n    \"AND (quality_flag = :quality_flag OR :quality_flag = 'ALL') \" +\n    \"AND start_station_name IS NOT NULL \" +\n    \"GROUP BY start_station_name \" +\n    \"ORDER BY departures DESC \" +\n    \"LIMIT 10;\";\n\nreturn [\n    { topic: q1_sql, payload: params },\n    { topic: q2_sql, payload: params },\n    { topic: q3_sql, payload: params },\n    { topic: q4_sql, payload: params },\n    { topic: q5_sql, payload: params },\n    { topic: q6_sql, payload: params }\n];",
+    "func": "// A filter from the form is kept; the periodic refresh (empty payload) reuses it.\nvar p = msg.payload || {};\nif (p.start_date) flow.set('filters', p);\nelse p = flow.get('filters') || {};\nvar g = p.granularity || 'daily';\nvar params = {\n    start_date: p.start_date || '2024-03-13 00:00:00',\n    end_date: p.end_date || '2024-03-22 23:59:59',\n    quality_flag: p.quality_flag || 'OK'\n};\n\n// Time bucket per granularity. 'weekly' is the trend along the days of the week and 'hourofday'\n// the daily profile; both are shown as an average per day (the dataset has 1 or 2 of each weekday).\nfunction bucket(col) {\n    if (g === 'hourly') return \"DATE_FORMAT(\" + col + \", '%Y-%m-%d %H:00')\";\n    if (g === 'weekly') return \"CONCAT(WEEKDAY(\" + col + \"), '-', LEFT(DAYNAME(\" + col + \"), 3))\";\n    if (g === 'hourofday') return \"LPAD(HOUR(\" + col + \"), 2, '0')\";\n    return \"DATE_FORMAT(\" + col + \", '%Y-%m-%d')\";\n}\nvar B = bucket('started_at');\nvar DAYS = \"COUNT(DISTINCT DATE(started_at)) AS days\";\nvar WHERE = \"started_at >= :start_date AND started_at <= :end_date \" +\n    \"AND (quality_flag = :quality_flag OR :quality_flag = 'ALL')\";\nvar FLAG = \"(quality_flag = :quality_flag OR :quality_flag = 'ALL')\";\n\nvar q1 = \"SELECT \" + B + \" AS bucket, member_casual, COUNT(*) AS n, \" + DAYS +\n    \" FROM trips WHERE \" + WHERE + \" GROUP BY bucket, member_casual ORDER BY bucket;\";\n\nvar q2 = \"SELECT \" + B + \" AS bucket, ROUND(COALESCE(SUM(energy_kwh), 0), 3) AS kwh, \" +\n    \"COUNT(*) AS ebike_trips, \" + DAYS +\n    \" FROM trips WHERE rideable_type = 'electric_bike' AND \" + WHERE +\n    \" GROUP BY bucket ORDER BY bucket;\";\n\nvar q3 = \"SELECT member_casual, COUNT(*) AS total_trips, \" +\n    \"COALESCE(SUM(duration_s), 0) AS total_s, \" +\n    \"SUM(duration_s < 300) AS under_5m, \" +\n    \"SUM(duration_s >= 300 AND duration_s < 900) AS m5_to_15m, \" +\n    \"SUM(duration_s >= 900 AND duration_s < 1800) AS m15_to_30m, \" +\n    \"SUM(duration_s >= 1800 AND duration_s < 3600) AS m30_to_60m, \" +\n    \"SUM(duration_s >= 3600) AS over_60m \" +\n    \"FROM trips WHERE \" + WHERE + \" GROUP BY member_casual;\";\n\n// Windows from the specification: night 00-06, morning 06-12, afternoon 12-18, evening 18-24\nvar q4 = \"SELECT CASE WHEN HOUR(started_at) < 6 THEN 0 WHEN HOUR(started_at) < 12 THEN 1 \" +\n    \"WHEN HOUR(started_at) < 18 THEN 2 ELSE 3 END AS slot, member_casual, COUNT(*) AS n \" +\n    \"FROM trips WHERE \" + WHERE + \" GROUP BY slot, member_casual ORDER BY slot;\";\n\nvar q5 = \"SELECT \" + B + \" AS bucket, member_casual, ROUND(COALESCE(SUM(cost_usd), 0), 2) AS usd, \" +\n    DAYS + \" FROM trips WHERE \" + WHERE + \" GROUP BY bucket, member_casual ORDER BY bucket;\";\n\n// Per station: departures and arrivals by user type, and from the status history the share of\n// time empty / full and the mean occupancy. A status row is valid until the next one of the same\n// station (forward fill); the last one until the end of the period or of the data.\nvar q6 = \"SELECT s.station_id, s.name, s.city, s.capacity, \" +\n    \"COALESCE(d.dep, 0) AS dep, COALESCE(d.dep_casual, 0) AS dep_casual, \" +\n    \"COALESCE(d.dep_ebike, 0) AS dep_ebike, COALESCE(a.arr, 0) AS arr, \" +\n    \"o.pct_empty, o.pct_full, o.avg_bikes \" +\n    \"FROM stations s \" +\n    \"LEFT JOIN (SELECT start_station_id AS sid, COUNT(*) AS dep, SUM(member_casual = 'casual') AS dep_casual, \" +\n    \"  SUM(rideable_type = 'electric_bike') AS dep_ebike FROM trips WHERE \" + WHERE +\n    \"  GROUP BY start_station_id) d ON d.sid = s.station_id \" +\n    \"LEFT JOIN (SELECT end_station_id AS sid, COUNT(*) AS arr FROM trips \" +\n    \"  WHERE ended_at >= :start_date AND ended_at <= :end_date AND \" + FLAG +\n    \"  GROUP BY end_station_id) a ON a.sid = s.station_id \" +\n    \"LEFT JOIN (SELECT station_id, \" +\n    \"  SUM(IF(num_bikes_available = 0, dur, 0)) / NULLIF(SUM(dur), 0) AS pct_empty, \" +\n    \"  SUM(IF(num_docks_available = 0, dur, 0)) / NULLIF(SUM(dur), 0) AS pct_full, \" +\n    \"  SUM(num_bikes_available * dur) / NULLIF(SUM(dur), 0) AS avg_bikes \" +\n    \"  FROM (SELECT st.station_id, st.num_bikes_available, st.num_docks_available, \" +\n    \"    GREATEST(0, TIMESTAMPDIFF(SECOND, st.ts, LEAST(COALESCE(LEAD(st.ts) OVER (PARTITION BY st.station_id ORDER BY st.ts, st.seq), x.data_end), x.data_end))) AS dur \" +\n    \"    FROM station_status st, (SELECT LEAST(CAST(:end_date AS DATETIME), MAX(ts)) AS data_end FROM station_status) x \" +\n    \"    WHERE st.ts >= :start_date AND st.ts <= :end_date) seg \" +\n    \"  GROUP BY station_id) o ON o.station_id = s.station_id \" +\n    \"ORDER BY dep DESC;\";\n\nfunction out(topic) { return { topic: topic, payload: params, granularity: g }; }\nreturn [out(q1), out(q2), out(q3), out(q4), out(q5), out(q6)];\n",
     "outputs": 6,
     "timeout": 0,
     "noerr": 0,
@@ -384,7 +384,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Volume",
-    "func": "var rows = msg.payload || [];\nif (!Array.isArray(rows) || rows.length === 0) {\n    return {\n        payload: [{\n            series: [\"Member\", \"Casual\"],\n            data: [[0], [0]],\n            labels: [\"No data\"]\n        }]\n    };\n}\n\nvar bucketsSet = new Set();\nvar memberMap = {};\nvar casualMap = {};\n\nrows.forEach(function(r) {\n    var b = r.time_bucket;\n    bucketsSet.add(b);\n    if (r.member_casual === 'member') memberMap[b] = r.trip_count;\n    else if (r.member_casual === 'casual') casualMap[b] = r.trip_count;\n});\n\nvar sortedBuckets = Array.from(bucketsSet).sort();\nvar memberData = [];\nvar casualData = [];\n\nsortedBuckets.forEach(function(b) {\n    memberData.push(memberMap[b] || 0);\n    casualData.push(casualMap[b] || 0);\n});\n\nreturn {\n    payload: [{\n        series: [\"Member\", \"Casual\"],\n        data: [memberData, casualData],\n        labels: sortedBuckets\n    }]\n};",
+    "func": "var g = msg.granularity || 'daily';\nvar avg = (g === 'weekly' || g === 'hourofday');\nfunction label(b) {\n    if (g === 'weekly') return String(b).split('-')[1];\n    if (g === 'hourofday') return b + 'h';\n    return b;\n}\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar buckets = [], seen = {}, member = {}, casual = {};\nrows.forEach(function(r) {\n    if (!seen[r.bucket]) { seen[r.bucket] = true; buckets.push(r.bucket); }\n    var v = avg ? Number(r.n) / Math.max(1, Number(r.days)) : Number(r.n);\n    if (r.member_casual === 'member') member[r.bucket] = Math.round(v * 10) / 10;\n    else casual[r.bucket] = Math.round(v * 10) / 10;\n});\nbuckets.sort();\nif (!buckets.length) return { payload: [{ series: ['Member', 'Casual'], data: [[0], [0]], labels: ['No data'] }] };\nreturn { payload: [{\n    series: [avg ? 'Member (trips/day)' : 'Member', avg ? 'Casual (trips/day)' : 'Casual'],\n    data: [buckets.map(function(b) { return member[b] || 0; }), buckets.map(function(b) { return casual[b] || 0; })],\n    labels: buckets.map(label)\n}] };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -462,7 +462,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Energy",
-    "func": "var rows = msg.payload || [];\nvar labels = [];\nvar energyData = [];\nvar totalKwh = 0;\nvar totalEbikeTrips = 0;\n\nif (Array.isArray(rows) && rows.length > 0) {\n    rows.forEach(function(r) {\n        labels.push(r.trip_date);\n        var kwh = Number(r.total_energy_kwh || 0);\n        energyData.push(kwh);\n        totalKwh += kwh;\n        totalEbikeTrips += Number(r.ebike_trips || 0);\n    });\n} else {\n    labels = [\"No Data\"];\n    energyData = [0];\n}\n\nvar avgKwh = totalEbikeTrips > 0 ? (totalKwh / totalEbikeTrips).toFixed(3) : \"0.000\";\n\nvar kpiCard = {\n    payload: \"Total: \" + totalKwh.toFixed(1) + \" kWh | E-Bikes: \" + totalEbikeTrips + \" | Avg: \" + avgKwh + \" kWh/trip\"\n};\n\nvar chartPayload = {\n    payload: [{\n        series: [\"kWh\"],\n        data: [energyData],\n        labels: labels\n    }]\n};\n\nreturn [kpiCard, chartPayload];",
+    "func": "var g = msg.granularity || 'daily';\nvar avg = (g === 'weekly' || g === 'hourofday');\nfunction label(b) {\n    if (g === 'weekly') return String(b).split('-')[1];\n    if (g === 'hourofday') return b + 'h';\n    return b;\n}\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar labels = [], data = [], totalKwh = 0, trips = 0;\nrows.forEach(function(r) {\n    var kwh = Number(r.kwh || 0);\n    totalKwh += kwh;\n    trips += Number(r.ebike_trips || 0);\n    labels.push(label(r.bucket));\n    data.push(Math.round((avg ? kwh / Math.max(1, Number(r.days)) : kwh) * 100) / 100);\n});\nvar unit = {hourly: 'kWh per hour', daily: 'kWh per day', weekly: 'avg kWh per day', hourofday: 'avg kWh per day'}[g];\nvar kpi = { payload: 'Total: ' + totalKwh.toFixed(1) + ' kWh | E-bike trips: ' + trips +\n    ' | Avg: ' + (trips ? (totalKwh / trips).toFixed(3) : '0.000') + ' kWh/trip | Chart: ' + unit };\nif (!labels.length) { labels = ['No data']; data = [0]; }\nreturn [kpi, { payload: [{ series: ['kWh'], data: [data], labels: labels }] }];\n",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -554,7 +554,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Duration",
-    "func": "var rows = msg.payload || [];\nvar totalTrips = 0;\nvar totalHours = 0;\nvar b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0;\n\nif (Array.isArray(rows) && rows.length > 0) {\n    rows.forEach(function(r) {\n        totalTrips += Number(r.total_trips || 0);\n        totalHours += Number(r.total_hours || 0);\n        b1 += Number(r.under_5m || 0);\n        b2 += Number(r.m5_to_15m || 0);\n        b3 += Number(r.m15_to_30m || 0);\n        b4 += Number(r.m30_to_60m || 0);\n        b5 += Number(r.over_60m || 0);\n    });\n}\n\nvar avgDuration = totalTrips > 0 ? ((totalHours * 60) / totalTrips).toFixed(1) : \"0.0\";\n\nvar kpiCard = {\n    payload: \"Total: \" + totalHours.toFixed(1) + \" h | Avg: \" + avgDuration + \" min | Trips: \" + totalTrips\n};\n\nvar chartPayload = {\n    payload: [{\n        series: [\"Trips\"],\n        data: [[b1, b2, b3, b4, b5]],\n        labels: [\"< 5m\", \"5-15m\", \"15-30m\", \"30-60m\", \"> 60m\"]\n    }]\n};\n\nreturn [kpiCard, chartPayload];",
+    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar tot = {trips: 0, s: 0}, by = {};\nvar keys = ['under_5m', 'm5_to_15m', 'm15_to_30m', 'm30_to_60m', 'over_60m'];\nrows.forEach(function(r) {\n    tot.trips += Number(r.total_trips); tot.s += Number(r.total_s);\n    by[r.member_casual] = r;\n});\nfunction avgMin(r) { return r && Number(r.total_trips) ? (Number(r.total_s) / Number(r.total_trips) / 60).toFixed(1) : '0.0'; }\nvar kpi = { payload: 'Total: ' + (tot.s / 3600).toFixed(1) + ' h | Avg: ' +\n    (tot.trips ? (tot.s / tot.trips / 60).toFixed(1) : '0.0') + ' min | Member avg: ' + avgMin(by.member) +\n    ' min | Casual avg: ' + avgMin(by.casual) + ' min | Trips: ' + tot.trips };\nfunction series(r) { return keys.map(function(k) { return r ? Number(r[k]) : 0; }); }\nreturn [kpi, { payload: [{ series: ['Member', 'Casual'], data: [series(by.member), series(by.casual)],\n    labels: ['< 5m', '5-15m', '15-30m', '30-60m', '> 60m'] }] }];\n",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -602,7 +602,7 @@
     "height": 5,
     "label": "",
     "chartType": "bar",
-    "legend": "false",
+    "legend": "true",
     "xformat": "auto",
     "interpolate": "linear",
     "nodata": "No data",
@@ -613,10 +613,12 @@
     "removeOlderPoints": "",
     "removeOlderUnit": "3600",
     "cutout": 0,
-    "useOneColor": true,
+    "useOneColor": false,
     "useUTC": false,
     "colors": [
-      "#f39c12"
+      "#1f77b4",
+      "#ff7f0e",
+      "#2ca02c"
     ],
     "useOldStyle": false,
     "outputs": 1,
@@ -646,7 +648,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Time of Day",
-    "func": "var rows = msg.payload || [];\nvar labels = [\n    \"Morning (07-10h)\",\n    \"Midday (10-16h)\",\n    \"Evening (16-19h)\",\n    \"Night (19-07h)\"\n];\nvar counts = [0, 0, 0, 0];\n\nif (Array.isArray(rows) && rows.length > 0) {\n    rows.forEach(function(r) {\n        var w = r.time_window || '';\n        var cnt = Number(r.trip_count || 0);\n        if (w.indexOf('Morning') !== -1) counts[0] = cnt;\n        else if (w.indexOf('Midday') !== -1) counts[1] = cnt;\n        else if (w.indexOf('Evening') !== -1) counts[2] = cnt;\n        else if (w.indexOf('Night') !== -1) counts[3] = cnt;\n    });\n}\n\nreturn {\n    payload: [{\n        series: [\"Trips\"],\n        data: [counts],\n        labels: labels\n    }]\n};",
+    "func": "// Windows from the specification\nvar names = ['Night (00-06h)', 'Morning (06-12h)', 'Afternoon (12-18h)', 'Evening (18-24h)'];\nvar counts = [0, 0, 0, 0], casual = [0, 0, 0, 0];\n(Array.isArray(msg.payload) ? msg.payload : []).forEach(function(r) {\n    counts[r.slot] += Number(r.n);\n    if (r.member_casual === 'casual') casual[r.slot] += Number(r.n);\n});\nvar total = counts.reduce(function(a, b) { return a + b; }, 0) || 1;\nvar labels = names.map(function(n, i) {\n    return n + ': ' + Math.round(100 * counts[i] / total) + '% (' + Math.round(100 * casual[i] / Math.max(1, counts[i])) + '% casual)';\n});\nreturn { payload: [{ series: ['Trips'], data: [counts], labels: labels }] };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -686,10 +688,10 @@
     "useOneColor": false,
     "useUTC": false,
     "colors": [
-      "#e74c3c",
-      "#3498db",
+      "#34495e",
+      "#f1c40f",
       "#e67e22",
-      "#34495e"
+      "#8e44ad"
     ],
     "useOldStyle": false,
     "outputs": 1,
@@ -719,7 +721,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Revenue",
-    "func": "var rows = msg.payload || [];\nvar datesSet = new Set();\nvar memberMap = {};\nvar casualMap = {};\nvar totalMemberRev = 0;\nvar totalCasualRev = 0;\n\nif (Array.isArray(rows) && rows.length > 0) {\n    rows.forEach(function(r) {\n        var d = r.trip_date;\n        datesSet.add(d);\n        var rev = Number(r.total_revenue_usd || 0);\n        if (r.member_casual === 'member') {\n            memberMap[d] = rev;\n            totalMemberRev += rev;\n        } else if (r.member_casual === 'casual') {\n            casualMap[d] = rev;\n            totalCasualRev += rev;\n        }\n    });\n}\n\nvar sortedDates = Array.from(datesSet).sort();\nvar memberRevs = [];\nvar casualRevs = [];\n\nsortedDates.forEach(function(d) {\n    memberRevs.push(memberMap[d] || 0);\n    casualRevs.push(casualMap[d] || 0);\n});\n\nvar totalRev = totalMemberRev + totalCasualRev;\n\nvar kpiCard = {\n    payload: \"Total: $\" + totalRev.toFixed(2) + \" | Member: $\" + totalMemberRev.toFixed(2) + \" | Casual: $\" + totalCasualRev.toFixed(2)\n};\n\nvar chartPayload = {\n    payload: [{\n        series: [\"Member ($)\", \"Casual ($)\"],\n        data: [memberRevs, casualRevs],\n        labels: sortedDates.length > 0 ? sortedDates : [\"No Data\"]\n    }]\n};\n\nreturn [kpiCard, chartPayload];",
+    "func": "var g = msg.granularity || 'daily';\nvar avg = (g === 'weekly' || g === 'hourofday');\nfunction label(b) {\n    if (g === 'weekly') return String(b).split('-')[1];\n    if (g === 'hourofday') return b + 'h';\n    return b;\n}\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar buckets = [], seen = {}, member = {}, casual = {}, totM = 0, totC = 0;\nrows.forEach(function(r) {\n    if (!seen[r.bucket]) { seen[r.bucket] = true; buckets.push(r.bucket); }\n    var usd = Number(r.usd || 0);\n    var v = Math.round((avg ? usd / Math.max(1, Number(r.days)) : usd) * 100) / 100;\n    if (r.member_casual === 'member') { member[r.bucket] = v; totM += usd; }\n    else { casual[r.bucket] = v; totC += usd; }\n});\nbuckets.sort();\nvar kpi = { payload: 'Total: $' + (totM + totC).toFixed(2) + ' | Member: $' + totM.toFixed(2) + ' | Casual: $' + totC.toFixed(2) };\nif (!buckets.length) return [kpi, { payload: [{ series: ['Member ($)', 'Casual ($)'], data: [[0], [0]], labels: ['No data'] }] }];\nreturn [kpi, { payload: [{ series: [avg ? 'Member ($/day)' : 'Member ($)', avg ? 'Casual ($/day)' : 'Casual ($)'],\n    data: [buckets.map(function(b) { return member[b] || 0; }), buckets.map(function(b) { return casual[b] || 0; })],\n    labels: buckets.map(label) }] }];\n",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -812,7 +814,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Top Stations",
-    "func": "var rows = msg.payload || [];\nif (!Array.isArray(rows) || rows.length === 0) {\n    return {\n        payload: \"<p style='color:#888; font-size:12px; margin:0;'>No data</p>\"\n    };\n}\n\nvar html = \"<table style='width:100%; border-collapse:collapse; font-size:12px; color:#ddd;'>\";\nhtml += \"<tr style='border-bottom:1px solid #444; color:#aaa; text-align:left;'>\";\nhtml += \"<th style='padding:6px;'>#</th>\";\nhtml += \"<th style='padding:6px;'>Station</th>\";\nhtml += \"<th style='padding:6px; text-align:right;'>Departures</th>\";\nhtml += \"<th style='padding:6px; text-align:right;'>E-Bike</th>\";\nhtml += \"<th style='padding:6px; text-align:right;'>Member</th>\";\nhtml += \"</tr>\";\n\nrows.forEach(function(r, idx) {\n    var total = Number(r.departures || 0);\n    var ebikes = Number(r.ebike_departures || 0);\n    var members = Number(r.member_departures || 0);\n    var ebikePct = total > 0 ? ((ebikes / total) * 100).toFixed(0) + \"%\" : \"0%\";\n    var memberPct = total > 0 ? ((members / total) * 100).toFixed(0) + \"%\" : \"0%\";\n\n    html += \"<tr style='border-bottom:1px solid #282828;'>\";\n    html += \"<td style='padding:6px; color:#888;'>\" + (idx + 1) + \"</td>\";\n    html += \"<td style='padding:6px; font-weight:500;'>\" + r.station_name + \"</td>\";\n    html += \"<td style='padding:6px; text-align:right;'>\" + total + \"</td>\";\n    html += \"<td style='padding:6px; text-align:right;'>\" + ebikes + \" (\" + ebikePct + \")</td>\";\n    html += \"<td style='padding:6px; text-align:right;'>\" + members + \" (\" + memberPct + \")</td>\";\n    html += \"</tr>\";\n});\n\nhtml += \"</table>\";\n\nreturn { payload: html };",
+    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar EMPTY = 0.20, FULL = 0.10;   // thresholds for \"frequently empty / full\" (share of time)\nvar list = rows.map(function(r) {\n    var dep = Number(r.dep), arr = Number(r.arr);\n    return {\n        id: r.station_id, name: r.name, city: r.city, capacity: Number(r.capacity),\n        dep: dep, arr: arr, net: arr - dep,\n        casual: dep ? Math.round(100 * Number(r.dep_casual) / dep) : 0,\n        ebike: dep ? Math.round(100 * Number(r.dep_ebike) / dep) : 0,\n        empty: r.pct_empty == null ? null : Math.round(1000 * Number(r.pct_empty)) / 10,\n        full: r.pct_full == null ? null : Math.round(1000 * Number(r.pct_full)) / 10,\n        occ: r.avg_bikes == null ? null : Math.round(100 * Number(r.avg_bikes) / Math.max(1, Number(r.capacity)))\n    };\n});\nvar nEmpty = list.filter(function(s) { return s.empty !== null && s.empty >= EMPTY * 100; }).length;\nvar nFull = list.filter(function(s) { return s.full !== null && s.full >= FULL * 100; }).length;\nreturn { payload: { rows: list, emptyPct: EMPTY * 100, fullPct: FULL * 100, nEmpty: nEmpty, nFull: nFull } };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -835,8 +837,8 @@
     "name": "Stations Table",
     "order": 1,
     "width": 12,
-    "height": 6,
-    "format": "<div style='overflow-x:auto;' ng-bind-html='msg.payload'></div>",
+    "height": 10,
+    "format": "<style>\n.su-table { width:100%; border-collapse:collapse; font-size:12px; color:#ddd; }\n.su-table th { color:#aaa; text-align:right; padding:5px 6px; cursor:pointer; position:sticky; top:0; background:#1e272c; white-space:nowrap; }\n.su-table th:nth-child(1), .su-table td:nth-child(1) { text-align:left; }\n.su-table td { padding:4px 6px; text-align:right; border-bottom:1px solid #2a2a2a; }\n.su-bad { color:#ff6b6b; font-weight:600; } .su-warn { color:#f5a623; font-weight:600; }\n</style>\n<div style=\"font-size:12px; margin-bottom:6px;\" ng-if=\"msg.payload.rows\">\n  <span class=\"su-bad\">{{msg.payload.nEmpty}} stations empty &ge; {{msg.payload.emptyPct}}% of the time</span> &nbsp;|&nbsp;\n  <span class=\"su-warn\">{{msg.payload.nFull}} stations full &ge; {{msg.payload.fullPct}}% of the time</span>\n  &nbsp;|&nbsp; click a column to sort\n</div>\n<div style=\"max-height:470px; overflow:auto;\" ng-init=\"key='dep'; rev=true\">\n<table class=\"su-table\">\n  <tr>\n    <th ng-click=\"key='name'; rev=!rev\">Station</th>\n    <th ng-click=\"key='dep'; rev=!rev\">Departures</th>\n    <th ng-click=\"key='arr'; rev=!rev\">Arrivals</th>\n    <th ng-click=\"key='net'; rev=!rev\">Net flow</th>\n    <th ng-click=\"key='casual'; rev=!rev\">Casual %</th>\n    <th ng-click=\"key='ebike'; rev=!rev\">E-bike %</th>\n    <th ng-click=\"key='occ'; rev=!rev\">Avg occupancy %</th>\n    <th ng-click=\"key='empty'; rev=!rev\">Time empty %</th>\n    <th ng-click=\"key='full'; rev=!rev\">Time full %</th>\n  </tr>\n  <tr ng-repeat=\"s in msg.payload.rows | orderBy:key:rev\">\n    <td>{{s.name}} <span style=\"color:#777;\">({{s.capacity}} docks)</span></td>\n    <td>{{s.dep}}</td><td>{{s.arr}}</td>\n    <td ng-style=\"{color: s.net > 0 ? '#5dade2' : (s.net < 0 ? '#f5b041' : '#ddd')}\">{{s.net > 0 ? '+' : ''}}{{s.net}}</td>\n    <td>{{s.casual}}</td><td>{{s.ebike}}</td><td>{{s.occ}}</td>\n    <td ng-class=\"{'su-bad': s.empty >= msg.payload.emptyPct}\">{{s.empty}}</td>\n    <td ng-class=\"{'su-warn': s.full >= msg.payload.fullPct}\">{{s.full}}</td>\n  </tr>\n</table>\n</div>",
     "storeOutMessages": true,
     "fwdInMessages": false,
     "resendOnRefresh": true,
@@ -865,7 +867,8 @@
     "y": 120,
     "wires": [
       [
-        "fn_parse_kpis"
+        "fn_parse_kpis",
+        "fn_live_view"
       ]
     ]
   },
@@ -874,8 +877,8 @@
     "type": "function",
     "z": "flow_s2_id",
     "name": "Extract KPIs",
-    "func": "if (!msg.payload) return null;\nvar p = msg.payload;\nreturn [\n    { payload: p.active_trips || 0, topic: \"active_trips\" },\n    { payload: p.total_bikes_avail || 0, topic: \"total_bikes_avail\" },\n    { payload: p.total_ebikes_avail || 0, topic: \"total_ebikes_avail\" },\n    { payload: Number((p.stage2_energy_kwh || 0).toFixed(2)), topic: \"stage2_energy_kwh\" },\n    { payload: Number((p.stage2_avg_duration_min || 0).toFixed(1)), topic: \"stage2_avg_duration_min\" }\n];",
-    "outputs": 5,
+    "func": "if (!msg.payload) return null;\nvar p = msg.payload;\nreturn [\n    { payload: p.active_trips || 0, topic: \"active_trips\" },\n    { payload: p.total_bikes_avail || 0, topic: \"total_bikes_avail\" },\n    { payload: p.total_ebikes_avail || 0, topic: \"total_ebikes_avail\" },\n    { payload: Number((p.stage2_energy_kwh || 0).toFixed(2)), topic: \"stage2_energy_kwh\" },\n    { payload: Number((p.stage2_avg_duration_min || 0).toFixed(1)), topic: \"stage2_avg_duration_min\" },\n    { payload: (p.stations_empty || 0) + ' empty / ' + (p.stations_full || 0) + ' full' },\n    { payload: (p.stage2_trips || 0) + ' trips | event time ' + String(p.last_event_ts || '-').replace('T', ' ') }\n];\n",
+    "outputs": 7,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
@@ -898,6 +901,12 @@
       ],
       [
         "gauge_duration"
+      ],
+      [
+        "txt_live_emptyfull"
+      ],
+      [
+        "txt_live_clock"
       ]
     ]
   },
@@ -994,7 +1003,7 @@
     "width": 6,
     "height": 2,
     "name": "Cumulative Energy",
-    "label": "Cumulative Energy:",
+    "label": "Energy since stage 2 started:",
     "format": "{{msg.payload}} kWh",
     "layout": "row-spread",
     "className": "",
@@ -1011,7 +1020,7 @@
     "width": 6,
     "height": 2,
     "name": "Average Duration",
-    "label": "Average Duration:",
+    "label": "Avg duration since stage 2 started:",
     "format": "{{msg.payload}} min",
     "layout": "row-spread",
     "className": "",
@@ -1053,9 +1062,9 @@
     "group": "grp_map_main",
     "name": "Map Embed",
     "order": 1,
-    "width": 12,
-    "height": 11,
-    "format": "<div style=\"width:100%; height:550px; border-radius:4px; overflow:hidden; border:1px solid #333;\">\n  <iframe src=\"/worldmap\" style=\"width:100%; height:100%; border:none;\"></iframe>\n</div>",
+    "width": 14,
+    "height": 12,
+    "format": "<div style=\"width:100%; height:620px; border-radius:4px; overflow:hidden; border:1px solid #333;\">\n  <iframe src=\"/worldmap\" style=\"width:100%; height:100%; border:none;\"></iframe>\n</div>",
     "storeOutMessages": false,
     "fwdInMessages": false,
     "resendOnRefresh": false,
@@ -1183,5 +1192,751 @@
     "wires": [],
     "initialize": "// Shared by Station Marker and Recolour Markers. Cluster 0 = least used (ml/app/model.py).\nvar COLOURS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];\nglobal.set('stationMarker', function(s, clusters) {\n    var c = clusters[s.station_id];\n    var flagged = s.quality_flag && s.quality_flag !== 'OK';\n    return {\n        name: s.name || s.station_id,\n        lat: s.lat,\n        lon: s.lon,\n        icon: 'fa-bicycle',\n        iconColor: flagged ? '#000000' : (c ? COLOURS[c.cluster % COLOURS.length] : '#888888'),\n        layer: c ? 'Cluster ' + c.cluster : 'No cluster yet',\n        station_id: s.station_id,\n        bikes: s.num_bikes_available + ' (' + s.num_ebikes_available + ' e-bikes)',\n        docks: s.num_docks_available + ' of ' + s.capacity,\n        cluster: c ? c.cluster + ' of ' + c.k + ' (0 = least used)' : 'none yet',\n        quality: s.quality_flag,\n        updated: s.ts\n    };\n});",
     "func": "return null;"
+  },
+  {
+    "id": "txt_live_emptyfull",
+    "type": "ui_text",
+    "z": "flow_s2_id",
+    "group": "grp_live_kpis",
+    "name": "Stations empty/full",
+    "order": 6,
+    "width": 6,
+    "height": 1,
+    "label": "Stations now:",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "className": "",
+    "x": 720,
+    "y": 300,
+    "wires": []
+  },
+  {
+    "id": "txt_live_clock",
+    "type": "ui_text",
+    "z": "flow_s2_id",
+    "group": "grp_live_kpis",
+    "name": "Stage 2 trips",
+    "order": 7,
+    "width": 6,
+    "height": 1,
+    "label": "Stage 2:",
+    "format": "{{msg.payload}}",
+    "layout": "row-spread",
+    "className": "",
+    "x": 720,
+    "y": 340,
+    "wires": []
+  },
+  {
+    "id": "grp_live_trend",
+    "type": "ui_group",
+    "name": "Last 24 h of event time (updates every 10 s)",
+    "tab": "tab_live",
+    "order": 2,
+    "disp": true,
+    "width": 12,
+    "collapse": false
+  },
+  {
+    "id": "grp_live_alerts",
+    "type": "ui_group",
+    "name": "Alerts",
+    "tab": "tab_live",
+    "order": 3,
+    "disp": true,
+    "width": 12,
+    "collapse": false
+  },
+  {
+    "id": "grp_live_occ",
+    "type": "ui_group",
+    "name": "Station occupancy (live)",
+    "tab": "tab_live",
+    "order": 4,
+    "disp": true,
+    "width": 18,
+    "collapse": false
+  },
+  {
+    "id": "inj_live_db",
+    "type": "inject",
+    "z": "flow_s2_id",
+    "name": "Live DB queries every 10 s",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "10",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "4",
+    "topic": "",
+    "payload": "{}",
+    "payloadType": "json",
+    "x": 160,
+    "y": 420,
+    "wires": [
+      [
+        "fn_live_sql"
+      ]
+    ]
+  },
+  {
+    "id": "fn_live_sql",
+    "type": "function",
+    "z": "flow_s2_id",
+    "name": "SQL: 24 h trend + demand",
+    "func": "// Rolling window ending at the newest event time in the database\nvar trend = \"SELECT DATE_FORMAT(started_at, '%m-%d %H:00') AS h, COUNT(*) AS trips, \" +\n    \"SUM(member_casual = 'casual') AS casual, ROUND(COALESCE(SUM(energy_kwh), 0), 2) AS kwh, \" +\n    \"ROUND(AVG(CASE WHEN quality_flag = 'OK' THEN duration_s END) / 60, 1) AS avg_min \" +\n    \"FROM trips, (SELECT MAX(started_at) AS m FROM trips) x \" +\n    \"WHERE started_at > x.m - INTERVAL 24 HOUR AND (quality_flag = 'OK' OR quality_flag IS NULL) \" +\n    \"GROUP BY h ORDER BY h;\";\nvar demand = \"SELECT s.station_id, s.name, s.capacity, \" +\n    \"COALESCE(SUM(t.started_at > m.m - INTERVAL 3 HOUR), 0) AS dep3h, COUNT(t.trip_id) AS dep24h \" +\n    \"FROM stations s CROSS JOIN (SELECT MAX(started_at) AS m FROM trips) m \" +\n    \"LEFT JOIN trips t ON t.start_station_id = s.station_id AND t.started_at > m.m - INTERVAL 24 HOUR \" +\n    \"GROUP BY s.station_id, s.name, s.capacity;\";\nreturn [{ topic: trend, payload: [] }, { topic: demand, payload: [] }];\n",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 420,
+    "wires": [
+      [
+        "sql_live_trend"
+      ],
+      [
+        "sql_live_demand"
+      ]
+    ]
+  },
+  {
+    "id": "sql_live_trend",
+    "type": "Stackhero-MySQL",
+    "z": "flow_s2_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: 24 h trend",
+    "x": 640,
+    "y": 400,
+    "wires": [
+      [
+        "fn_live_trend"
+      ]
+    ]
+  },
+  {
+    "id": "sql_live_demand",
+    "type": "Stackhero-MySQL",
+    "z": "flow_s2_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: demand",
+    "x": 640,
+    "y": 440,
+    "wires": [
+      [
+        "fn_live_demand"
+      ]
+    ]
+  },
+  {
+    "id": "fn_live_trend",
+    "type": "function",
+    "z": "flow_s2_id",
+    "name": "Format 24 h trend",
+    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar labels = rows.map(function(r) { return r.h; });\nvar cum = 0;\nreturn [\n    { payload: [{ series: ['Member', 'Casual'], labels: labels,\n        data: [rows.map(function(r) { return Number(r.trips) - Number(r.casual); }), rows.map(function(r) { return Number(r.casual); })] }] },\n    { payload: [{ series: ['kWh per hour', 'Cumulative kWh'], labels: labels,\n        data: [rows.map(function(r) { return Number(r.kwh); }), rows.map(function(r) { cum += Number(r.kwh); return Math.round(cum * 100) / 100; })] }] },\n    { payload: [{ series: ['Avg duration (min)'], labels: labels, data: [rows.map(function(r) { return Number(r.avg_min || 0); })] }] }\n];\n",
+    "outputs": 3,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 880,
+    "y": 400,
+    "wires": [
+      [
+        "chart_live_trips"
+      ],
+      [
+        "chart_live_energy"
+      ],
+      [
+        "chart_live_duration"
+      ]
+    ]
+  },
+  {
+    "id": "chart_live_trips",
+    "type": "ui_chart",
+    "z": "flow_s2_id",
+    "name": "Trips started per hour",
+    "group": "grp_live_trend",
+    "order": 1,
+    "width": 4,
+    "height": 5,
+    "label": "Trips started per hour",
+    "chartType": "bar",
+    "legend": "true",
+    "xformat": "auto",
+    "interpolate": "linear",
+    "nodata": "No data yet",
+    "dot": false,
+    "ymin": "0",
+    "ymax": "",
+    "removeOlder": 1,
+    "removeOlderPoints": "",
+    "removeOlderUnit": "3600",
+    "cutout": 0,
+    "useOneColor": false,
+    "useUTC": false,
+    "colors": [
+      "#1f77b4",
+      "#ff7f0e"
+    ],
+    "useOldStyle": false,
+    "outputs": 1,
+    "className": "",
+    "x": 1140,
+    "y": 360,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "chart_live_energy",
+    "type": "ui_chart",
+    "z": "flow_s2_id",
+    "name": "Energy (kWh)",
+    "group": "grp_live_trend",
+    "order": 2,
+    "width": 4,
+    "height": 5,
+    "label": "Energy (kWh)",
+    "chartType": "line",
+    "legend": "true",
+    "xformat": "auto",
+    "interpolate": "linear",
+    "nodata": "No data yet",
+    "dot": false,
+    "ymin": "0",
+    "ymax": "",
+    "removeOlder": 1,
+    "removeOlderPoints": "",
+    "removeOlderUnit": "3600",
+    "cutout": 0,
+    "useOneColor": false,
+    "useUTC": false,
+    "colors": [
+      "#2ecc71",
+      "#a9dfbf"
+    ],
+    "useOldStyle": false,
+    "outputs": 1,
+    "className": "",
+    "x": 1140,
+    "y": 400,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "chart_live_duration",
+    "type": "ui_chart",
+    "z": "flow_s2_id",
+    "name": "Average trip duration (min)",
+    "group": "grp_live_trend",
+    "order": 3,
+    "width": 4,
+    "height": 5,
+    "label": "Average trip duration (min)",
+    "chartType": "line",
+    "legend": "true",
+    "xformat": "auto",
+    "interpolate": "linear",
+    "nodata": "No data yet",
+    "dot": false,
+    "ymin": "0",
+    "ymax": "",
+    "removeOlder": 1,
+    "removeOlderPoints": "",
+    "removeOlderUnit": "3600",
+    "cutout": 0,
+    "useOneColor": false,
+    "useUTC": false,
+    "colors": [
+      "#f39c12"
+    ],
+    "useOldStyle": false,
+    "outputs": 1,
+    "className": "",
+    "x": 1140,
+    "y": 440,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "fn_live_demand",
+    "type": "function",
+    "z": "flow_s2_id",
+    "name": "Store demand",
+    "func": "flow.set('demand', Array.isArray(msg.payload) ? msg.payload : []);\nreturn null;\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 880,
+    "y": 460,
+    "wires": []
+  },
+  {
+    "id": "mqtt_live_status",
+    "type": "mqtt in",
+    "z": "flow_s2_id",
+    "name": "Sub: internal/status/+",
+    "topic": "idc/fc15/internal/status/+",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "broker_mosquitto",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "inputs": 0,
+    "x": 170,
+    "y": 520,
+    "wires": [
+      [
+        "fn_live_store"
+      ]
+    ]
+  },
+  {
+    "id": "fn_live_store",
+    "type": "function",
+    "z": "flow_s2_id",
+    "name": "Store station state",
+    "func": "var s = msg.payload;\nif (!s || !s.station_id) return null;\nvar st = flow.get('stations') || {};\nst[s.station_id] = s;\nflow.set('stations', st);\nreturn null;\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 520,
+    "wires": []
+  },
+  {
+    "id": "fn_live_view",
+    "type": "function",
+    "z": "flow_s2_id",
+    "name": "Build occupancy + alerts",
+    "func": "// Runs on every live_summary (2 s). Anomalies, in event time:\n//  - empty / full for more than LONG_H hours (rebalancing needed)\n//  - high demand: most departures in the last 3 h\n//  - underused: no departure in the last 24 h\nvar LONG_H = 1;\nvar now = msg.payload && msg.payload.last_event_ts ? new Date(msg.payload.last_event_ts + 'Z') : null;\nvar st = flow.get('stations') || {};\nvar list = Object.keys(st).map(function(id) {\n    var s = st[id];\n    var since = now && s.ts ? (now - new Date(String(s.ts).replace(' ', 'T') + 'Z')) / 3600000 : 0;\n    var state = s.num_bikes_available === 0 ? 'empty' : (s.num_docks_available === 0 ? 'full' : 'ok');\n    return { id: id, name: s.name, bikes: s.num_bikes_available, ebikes: s.num_ebikes_available,\n        docks: s.num_docks_available, capacity: s.capacity, state: state,\n        occ: Math.round(100 * s.num_bikes_available / Math.max(1, s.capacity)),\n        hours: Math.round(Math.max(0, since) * 10) / 10, flag: s.quality_flag };\n});\nlist.sort(function(a, b) { return a.occ - b.occ; });\nvar demand = flow.get('demand') || [];\nvar high = demand.filter(function(d) { return Number(d.dep3h) > 0; })\n    .sort(function(a, b) { return b.dep3h - a.dep3h; }).slice(0, 5);\nvar idle = demand.filter(function(d) { return Number(d.dep24h) === 0; });\nvar alerts = {\n    emptyLong: list.filter(function(s) { return s.state === 'empty' && s.hours >= LONG_H; }).sort(function(a, b) { return b.hours - a.hours; }),\n    fullLong: list.filter(function(s) { return s.state === 'full' && s.hours >= LONG_H; }).sort(function(a, b) { return b.hours - a.hours; }),\n    high: high, idle: idle, longH: LONG_H\n};\nreturn [{ payload: list }, { payload: alerts }];\n",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 160,
+    "wires": [
+      [
+        "tpl_live_occ"
+      ],
+      [
+        "tpl_live_alerts"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_live_occ",
+    "type": "ui_template",
+    "z": "flow_s2_id",
+    "group": "grp_live_occ",
+    "name": "Occupancy tiles",
+    "order": 1,
+    "width": 18,
+    "height": 9,
+    "format": "<style>\n.oc-grid { display:flex; flex-wrap:wrap; gap:4px; }\n.oc-tile { width:118px; padding:4px 6px; border-radius:3px; font-size:11px; line-height:1.3; background:#2c3e50; }\n.oc-tile b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }\n.oc-empty { background:#922b21; } .oc-full { background:#9c640c; }\n.oc-bar { height:4px; background:#555; margin-top:2px; } .oc-bar div { height:4px; background:#5dade2; }\n</style>\n<div style=\"font-size:12px; margin-bottom:6px; color:#aaa;\">\n  Sorted by occupancy (bikes / docks). <span style=\"color:#ec7063;\">Red = empty</span>,\n  <span style=\"color:#f5b041;\">orange = full</span>. Updated every 2 s.\n</div>\n<div class=\"oc-grid\">\n  <div ng-repeat=\"s in msg.payload track by s.id\" class=\"oc-tile\" ng-class=\"{'oc-empty': s.state=='empty', 'oc-full': s.state=='full'}\"\n       title=\"{{s.name}}: {{s.bikes}} bikes ({{s.ebikes}} e-bikes), {{s.docks}} free docks of {{s.capacity}}; state for {{s.hours}} h\">\n    <b>{{s.name}}</b>\n    {{s.bikes}} bikes &middot; {{s.docks}} docks\n    <div class=\"oc-bar\"><div ng-style=\"{width: s.occ + '%'}\"></div></div>\n  </div>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 640,
+    "y": 140,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "tpl_live_alerts",
+    "type": "ui_template",
+    "z": "flow_s2_id",
+    "group": "grp_live_alerts",
+    "name": "Alerts",
+    "order": 1,
+    "width": 12,
+    "height": 5,
+    "format": "<style>\n.al-col { flex:1; min-width:180px; font-size:12px; }\n.al-col h4 { margin:0 0 4px 0; font-size:13px; }\n.al-col li { margin:1px 0; }\n</style>\n<div style=\"display:flex; gap:16px; flex-wrap:wrap;\">\n  <div class=\"al-col\"><h4 style=\"color:#ec7063;\">Empty &gt; {{msg.payload.longH}} h ({{msg.payload.emptyLong.length}})</h4>\n    <ul style=\"padding-left:16px; margin:0;\"><li ng-repeat=\"s in msg.payload.emptyLong | limitTo:8\">{{s.name}} &mdash; {{s.hours}} h</li></ul>\n    <span ng-if=\"!msg.payload.emptyLong.length\" style=\"color:#777;\">none</span></div>\n  <div class=\"al-col\"><h4 style=\"color:#f5b041;\">Full &gt; {{msg.payload.longH}} h ({{msg.payload.fullLong.length}})</h4>\n    <ul style=\"padding-left:16px; margin:0;\"><li ng-repeat=\"s in msg.payload.fullLong | limitTo:8\">{{s.name}} &mdash; {{s.hours}} h</li></ul>\n    <span ng-if=\"!msg.payload.fullLong.length\" style=\"color:#777;\">none</span></div>\n  <div class=\"al-col\"><h4 style=\"color:#5dade2;\">High demand (last 3 h)</h4>\n    <ul style=\"padding-left:16px; margin:0;\"><li ng-repeat=\"s in msg.payload.high\">{{s.name}} &mdash; {{s.dep3h}} departures</li></ul>\n    <span ng-if=\"!msg.payload.high.length\" style=\"color:#777;\">none</span></div>\n  <div class=\"al-col\"><h4 style=\"color:#aab7b8;\">Underused: no departure in 24 h ({{msg.payload.idle.length}})</h4>\n    <ul style=\"padding-left:16px; margin:0;\"><li ng-repeat=\"s in msg.payload.idle | limitTo:8\">{{s.name}}</li></ul>\n    <span ng-if=\"!msg.payload.idle.length\" style=\"color:#777;\">none</span></div>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 640,
+    "y": 180,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "grp_profiles",
+    "type": "ui_group",
+    "name": "Station profiles (latest training)",
+    "tab": "tab_map",
+    "order": 2,
+    "disp": true,
+    "width": 12,
+    "collapse": false
+  },
+  {
+    "id": "grp_profile_evo",
+    "type": "ui_group",
+    "name": "How the profiles evolve",
+    "tab": "tab_map",
+    "order": 3,
+    "disp": true,
+    "width": 12,
+    "collapse": false
+  },
+  {
+    "id": "inj_profiles",
+    "type": "inject",
+    "z": "flow_clusters_id",
+    "name": "Profiles every 30 s",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "30",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "4",
+    "topic": "",
+    "payload": "{}",
+    "payloadType": "json",
+    "x": 150,
+    "y": 300,
+    "wires": [
+      [
+        "fn_profile_sql"
+      ]
+    ]
+  },
+  {
+    "id": "fn_profile_sql",
+    "type": "function",
+    "z": "flow_clusters_id",
+    "name": "SQL: profiles + evolution",
+    "func": "var latest = \"(SELECT MAX(trained_at) FROM station_clusters)\";\nvar profiles = \"SELECT cluster, COUNT(*) AS n, MAX(k) AS k, MAX(silhouette) AS silhouette, MAX(trained_at) AS trained_at, \" +\n    \"AVG(JSON_EXTRACT(features, '$.trips_per_dock_per_day')) AS turnover, \" +\n    \"AVG(JSON_EXTRACT(features, '$.net_flow')) AS net_flow, \" +\n    \"AVG(JSON_EXTRACT(features, '$.mean_duration_s')) AS duration_s, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_ebike')) AS ebike, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_casual')) AS casual, \" +\n    \"AVG(JSON_EXTRACT(features, '$.occupancy_rate')) AS occupancy, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_time_empty')) AS empty, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_time_full')) AS full, \" +\n    \"GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ') AS stations \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"WHERE trained_at = \" + latest + \" GROUP BY cluster ORDER BY cluster;\";\nvar evolution = \"SELECT DATE_FORMAT(trained_at, '%m-%d %H:%i') AS t, MAX(k) AS k, MAX(silhouette) AS silhouette, \" +\n    \"SUM(cluster = 0) AS c0, SUM(cluster = 1) AS c1, SUM(cluster = 2) AS c2, SUM(cluster = 3) AS c3, SUM(cluster = 4) AS c4 \" +\n    \"FROM station_clusters GROUP BY trained_at ORDER BY trained_at;\";\nvar changes = \"SELECT s.name, p.cluster AS prev, c.cluster AS cur \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"JOIN station_clusters p ON p.station_id = c.station_id AND p.trained_at = \" +\n    \"(SELECT MAX(trained_at) FROM station_clusters WHERE trained_at < \" + latest + \") \" +\n    \"WHERE c.trained_at = \" + latest + \" AND c.cluster <> p.cluster ORDER BY s.name;\";\nvar anomalies = \"SELECT s.name, c.cluster, JSON_EXTRACT(features, '$.anomaly_score') AS score, \" +\n    \"JSON_EXTRACT(features, '$.net_flow') AS net_flow, JSON_EXTRACT(features, '$.trips_per_dock_per_day') AS turnover, \" +\n    \"JSON_EXTRACT(features, '$.pct_time_empty') AS empty, JSON_EXTRACT(features, '$.pct_time_full') AS full \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"WHERE c.trained_at = \" + latest + \" AND JSON_UNQUOTE(JSON_EXTRACT(features, '$.is_anomaly')) = 'true' \" +\n    \"ORDER BY score DESC;\";\nreturn [{ topic: profiles, payload: [] }, { topic: evolution, payload: [] }, { topic: changes, payload: [] },\n        { topic: anomalies, payload: [] }];\n",
+    "outputs": 4,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 380,
+    "y": 300,
+    "wires": [
+      [
+        "sql_profiles"
+      ],
+      [
+        "sql_evolution"
+      ],
+      [
+        "sql_changes"
+      ],
+      [
+        "sql_anomalies"
+      ]
+    ]
+  },
+  {
+    "id": "sql_anomalies",
+    "type": "Stackhero-MySQL",
+    "z": "flow_clusters_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: anomalies",
+    "x": 620,
+    "y": 380,
+    "wires": [
+      [
+        "fn_anomalies"
+      ]
+    ]
+  },
+  {
+    "id": "fn_anomalies",
+    "type": "function",
+    "z": "flow_clusters_id",
+    "name": "Format anomalies",
+    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nreturn { payload: rows.map(function(r) { return {\n    name: r.name, cluster: r.cluster, score: Number(r.score).toFixed(3),\n    net: Number(r.net_flow).toFixed(1), turnover: Number(r.turnover).toFixed(2),\n    empty: Math.round(100 * Number(r.empty)), full: Math.round(100 * Number(r.full)) }; }) };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 860,
+    "y": 380,
+    "wires": [
+      [
+        "tpl_anomalies"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_anomalies",
+    "type": "ui_template",
+    "z": "flow_clusters_id",
+    "group": "grp_profiles",
+    "name": "Anomalous stations",
+    "order": 2,
+    "width": 12,
+    "height": 4,
+    "format": "<div style=\"font-size:12px;\">\n  <div style=\"color:#aaa; margin-bottom:4px;\">Anomalous stations (Isolation Forest on the same features): they behave unlike\n    any profile and are worth a closer look by the operators.</div>\n  <table style=\"width:100%; border-collapse:collapse; color:#ddd;\" ng-if=\"msg.payload.length\">\n    <tr style=\"color:#aaa;\"><th style=\"text-align:left;\">Station</th><th>Profile</th><th>Score</th><th>Net flow/day</th>\n        <th>Trips/dock/day</th><th>Empty %</th><th>Full %</th></tr>\n    <tr ng-repeat=\"a in msg.payload\" style=\"text-align:center;\">\n      <td style=\"text-align:left;\">{{a.name}}</td><td>{{a.cluster}}</td><td>{{a.score}}</td><td>{{a.net}}</td>\n      <td>{{a.turnover}}</td><td>{{a.empty}}</td><td>{{a.full}}</td></tr>\n  </table>\n  <span ng-if=\"!msg.payload.length\" style=\"color:#777;\">none in the latest training</span>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 1100,
+    "y": 420,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "sql_profiles",
+    "type": "Stackhero-MySQL",
+    "z": "flow_clusters_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: profiles",
+    "x": 620,
+    "y": 260,
+    "wires": [
+      [
+        "fn_profiles"
+      ]
+    ]
+  },
+  {
+    "id": "sql_evolution",
+    "type": "Stackhero-MySQL",
+    "z": "flow_clusters_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: evolution",
+    "x": 620,
+    "y": 300,
+    "wires": [
+      [
+        "fn_evolution"
+      ]
+    ]
+  },
+  {
+    "id": "sql_changes",
+    "type": "Stackhero-MySQL",
+    "z": "flow_clusters_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: changes",
+    "x": 620,
+    "y": 340,
+    "wires": [
+      [
+        "fn_changes"
+      ]
+    ]
+  },
+  {
+    "id": "fn_profiles",
+    "type": "function",
+    "z": "flow_clusters_id",
+    "name": "Name the profiles",
+    "func": "// Same colours as the map markers (Marker style). A profile is described by the features where it\n// differs most from the network average.\nvar COLOURS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar feats = ['turnover', 'net_flow', 'duration_s', 'ebike', 'casual', 'occupancy', 'empty', 'full'];\nvar total = rows.reduce(function(a, r) { return a + Number(r.n); }, 0);\nvar mean = {};\nfeats.forEach(function(f) { mean[f] = rows.reduce(function(a, r) { return a + Number(r[f]) * Number(r.n); }, 0) / total; });\nfunction tags(r) {\n    var t = [];\n    var rel = function(f) { return mean[f] ? Number(r[f]) / mean[f] : 1; };\n    if (rel('turnover') > 1.3) t.push('high demand'); else if (rel('turnover') < 0.7) t.push('low use');\n    if (Number(r.net_flow) > 3) t.push('net receiver'); else if (Number(r.net_flow) < -3) t.push('net sender');\n    if (rel('empty') > 1.5 && Number(r.empty) > 0.1) t.push('often empty');\n    if (rel('full') > 1.5 && Number(r.full) > 0.03) t.push('often full');\n    if (rel('casual') > 1.25) t.push('leisure / casual');\n    if (rel('ebike') > 1.25) t.push('e-bike heavy');\n    if (rel('duration_s') > 1.25) t.push('long trips');\n    return t.length ? t.join(', ') : 'average';\n}\nvar r0 = rows[0];\nreturn { payload: {\n    trainedAt: String(r0.trained_at).replace('T', ' ').slice(0, 16), k: r0.k,\n    silhouette: Number(r0.silhouette).toFixed(3),\n    profiles: rows.map(function(r) { return {\n        cluster: r.cluster, colour: COLOURS[r.cluster % COLOURS.length], n: r.n, tags: tags(r),\n        turnover: Number(r.turnover).toFixed(2), net: Number(r.net_flow).toFixed(1),\n        duration: (Number(r.duration_s) / 60).toFixed(1), casual: Math.round(100 * r.casual),\n        ebike: Math.round(100 * r.ebike), occ: Math.round(100 * r.occupancy),\n        empty: Math.round(100 * r.empty), full: Math.round(100 * r.full),\n        stations: Number(r.n) <= 6 ? r.stations : ''\n    }; })\n} };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 860,
+    "y": 260,
+    "wires": [
+      [
+        "tpl_profiles"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_profiles",
+    "type": "ui_template",
+    "z": "flow_clusters_id",
+    "group": "grp_profiles",
+    "name": "Profiles table",
+    "order": 1,
+    "width": 12,
+    "height": 8,
+    "format": "<style>\n.pf { width:100%; border-collapse:collapse; font-size:12px; color:#ddd; }\n.pf th { color:#aaa; text-align:right; padding:4px; } .pf th:first-child, .pf td:first-child { text-align:left; }\n.pf td { padding:4px; text-align:right; border-bottom:1px solid #2a2a2a; vertical-align:top; }\n</style>\n<div ng-if=\"msg.payload\" style=\"font-size:12px; color:#aaa; margin-bottom:6px;\">\n  Trained on data up to {{msg.payload.trainedAt}} &middot; k = {{msg.payload.k}} &middot; silhouette {{msg.payload.silhouette}}.\n  Profiles are numbered by turnover (0 = least used).\n</div>\n<table class=\"pf\" ng-if=\"msg.payload\">\n  <tr><th>Profile</th><th>Stations</th><th>Trips/dock/day</th><th>Net flow/day</th><th>Avg min</th>\n      <th>Casual %</th><th>E-bike %</th><th>Occupancy %</th><th>Empty %</th><th>Full %</th></tr>\n  <tr ng-repeat=\"p in msg.payload.profiles\">\n    <td><span ng-style=\"{background: p.colour}\" style=\"display:inline-block; width:10px; height:10px; border-radius:2px;\"></span>\n        <b>{{p.cluster}}</b> {{p.tags}}<div ng-if=\"p.stations\" style=\"color:#888; font-size:11px;\">{{p.stations}}</div></td>\n    <td>{{p.n}}</td><td>{{p.turnover}}</td><td>{{p.net}}</td><td>{{p.duration}}</td>\n    <td>{{p.casual}}</td><td>{{p.ebike}}</td><td>{{p.occ}}</td><td>{{p.empty}}</td><td>{{p.full}}</td>\n  </tr>\n</table>\n<div ng-if=\"!msg.payload\" style=\"color:#777;\">No training yet.</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 1100,
+    "y": 260,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "fn_evolution",
+    "type": "function",
+    "z": "flow_clusters_id",
+    "name": "Format evolution",
+    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar maxK = rows.reduce(function(a, r) { return Math.max(a, Number(r.k)); }, 0);\nvar series = [], data = [];\nfor (var c = 0; c < maxK; c++) {\n    series.push('Profile ' + c);\n    data.push(rows.map(function(r) { return Number(r['c' + c]); }));\n}\nvar labels = rows.map(function(r) { return r.t + ' (k=' + r.k + ')'; });\nreturn [\n    { payload: [{ series: series, data: data, labels: labels }] },\n    { payload: [{ series: ['Silhouette'], data: [rows.map(function(r) { return Number(Number(r.silhouette).toFixed(3)); })], labels: labels }] }\n];\n",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 860,
+    "y": 300,
+    "wires": [
+      [
+        "chart_profile_sizes"
+      ],
+      [
+        "chart_silhouette"
+      ]
+    ]
+  },
+  {
+    "id": "chart_profile_sizes",
+    "type": "ui_chart",
+    "z": "flow_clusters_id",
+    "name": "Stations per profile, per training",
+    "group": "grp_profile_evo",
+    "order": 1,
+    "width": 12,
+    "height": 5,
+    "label": "Stations per profile, per training",
+    "chartType": "line",
+    "legend": "true",
+    "xformat": "auto",
+    "interpolate": "linear",
+    "nodata": "No data yet",
+    "dot": false,
+    "ymin": "0",
+    "ymax": "",
+    "removeOlder": 1,
+    "removeOlderPoints": "",
+    "removeOlderUnit": "3600",
+    "cutout": 0,
+    "useOneColor": false,
+    "useUTC": false,
+    "colors": [
+      "#1f77b4",
+      "#2ca02c",
+      "#ff7f0e",
+      "#d62728",
+      "#9467bd"
+    ],
+    "useOldStyle": false,
+    "outputs": 1,
+    "className": "",
+    "x": 1100,
+    "y": 300,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "chart_silhouette",
+    "type": "ui_chart",
+    "z": "flow_clusters_id",
+    "name": "Silhouette per training",
+    "group": "grp_profile_evo",
+    "order": 2,
+    "width": 6,
+    "height": 4,
+    "label": "Silhouette per training",
+    "chartType": "line",
+    "legend": "false",
+    "xformat": "auto",
+    "interpolate": "linear",
+    "nodata": "No data yet",
+    "dot": false,
+    "ymin": "",
+    "ymax": "",
+    "removeOlder": 1,
+    "removeOlderPoints": "",
+    "removeOlderUnit": "3600",
+    "cutout": 0,
+    "useOneColor": false,
+    "useUTC": false,
+    "colors": [
+      "#bcbd22"
+    ],
+    "useOldStyle": false,
+    "outputs": 1,
+    "className": "",
+    "x": 1100,
+    "y": 340,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "fn_changes",
+    "type": "function",
+    "z": "flow_clusters_id",
+    "name": "Format changes",
+    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nreturn { payload: rows };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 860,
+    "y": 340,
+    "wires": [
+      [
+        "tpl_changes"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_changes",
+    "type": "ui_template",
+    "z": "flow_clusters_id",
+    "group": "grp_profile_evo",
+    "name": "Changed profile",
+    "order": 3,
+    "width": 6,
+    "height": 4,
+    "format": "<div style=\"font-size:12px;\">\n  <div style=\"color:#aaa; margin-bottom:4px;\">Stations that changed profile in the latest training ({{msg.payload.length || 0}})</div>\n  <div style=\"max-height:150px; overflow:auto;\">\n    <div ng-repeat=\"r in msg.payload\">{{r.name}}: {{r.prev}} &rarr; {{r.cur}}</div>\n    <span ng-if=\"!msg.payload.length\" style=\"color:#777;\">none</span>\n  </div>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 1100,
+    "y": 380,
+    "wires": [
+      []
+    ]
   }
 ]

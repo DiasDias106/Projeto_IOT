@@ -9,9 +9,11 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
+# Used for clustering and anomaly detection. Volumes are per dock, so that a large station is not an
+# outlier just because of its size (raw net flow made Grove St PATH a cluster of its own).
 FEATURE_COLUMNS = [
     "trips_per_dock_per_day",   # turnover
-    "net_flow",                 # (arrivals - departures) per day
+    "net_flow_per_dock",        # (arrivals - departures) per dock per day
     "mean_duration_s",
     "pct_ebike",
     "pct_casual",
@@ -19,6 +21,8 @@ FEATURE_COLUMNS = [
     "pct_time_empty",
     "pct_time_full",
 ]
+# Stored with each training for the dashboard, not used by the models
+DISPLAY_COLUMNS = ["net_flow"]       # (arrivals - departures) per day, in bikes
 
 
 def _read(conn, sql: str) -> pd.DataFrame:
@@ -32,7 +36,7 @@ def _read(conn, sql: str) -> pd.DataFrame:
 
 
 def build_features(conn) -> tuple[pd.DataFrame, datetime | None]:
-    """(DataFrame indexed by station_id with FEATURE_COLUMNS, newest event time in the data).
+    """(DataFrame indexed by station_id with FEATURE_COLUMNS + DISPLAY_COLUMNS, newest event time).
 
     Notes:
       - station_status arrives only on change: each row is valid until the next row of the same
@@ -62,6 +66,7 @@ def build_features(conn) -> tuple[pd.DataFrame, datetime | None]:
     departures = dep.size()
     f["trips_per_dock_per_day"] = departures.reindex(f.index, fill_value=0) / stations["capacity"].clip(lower=1) / days
     f["net_flow"] = (arrivals.reindex(f.index, fill_value=0) - departures.reindex(f.index, fill_value=0)) / days
+    f["net_flow_per_dock"] = f["net_flow"] / stations["capacity"].clip(lower=1)
     f["mean_duration_s"] = dep["duration_s"].mean().reindex(f.index)
     f["pct_ebike"] = dep["rideable_type"].apply(lambda s: (s == "electric_bike").mean()).reindex(f.index)
     f["pct_casual"] = dep["member_casual"].apply(lambda s: (s == "casual").mean()).reindex(f.index)
@@ -80,5 +85,5 @@ def build_features(conn) -> tuple[pd.DataFrame, datetime | None]:
         for col, name in (("occ", "occupancy_rate"), ("empty", "pct_time_empty"), ("full", "pct_time_full")):
             f[name] = ((st[col] * st["w"]).groupby(st["station_id"]).sum() / wsum).reindex(f.index)
 
-    f = f.reindex(columns=FEATURE_COLUMNS).astype(float).fillna(0.0)
+    f = f.reindex(columns=FEATURE_COLUMNS + DISPLAY_COLUMNS).astype(float).fillna(0.0)
     return f, t_end.to_pydatetime()
