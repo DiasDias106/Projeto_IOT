@@ -62,9 +62,10 @@ requires all communication to be secure.
 **Decision.** The official `eclipse-mosquitto:2.0.20` image with our own configuration: a single TLS
 listener on 1883 (TLS 1.2 or newer), no plain-text listener, persistence enabled.
 
-**Alternatives.** Port 8883, the IANA port for MQTT over TLS, with or without a plain listener on
-1883. We kept 1883 because the specification states it explicitly; changing it means editing three
-lines (`mosquitto.conf`, `docker-compose.yml`, `.env`). *Pending confirmation with the professor.*
+**Alternatives.** Port 8883, the IANA-registered port for MQTT over TLS, with or without a plain
+listener on 1883. The group chose 1883 because the specification states it explicitly. TLS is
+enabled on that port, so no unencrypted MQTT is possible. Moving to 8883 would only mean editing
+three lines (`mosquitto.conf`, `docker-compose.yml`, `.env`).
 
 **Evidence.** A plain-text MQTT CONNECT on port 1883 receives no CONNACK (the TLS handshake fails).
 
@@ -394,8 +395,8 @@ showing data.
 
 ## Limitations and open points
 
-- **MQTT port.** 1883 with TLS, as the specification states; confirm with the professor whether
-  8883 is preferred.
+- **MQTT port.** TLS runs on 1883, as the specification states, instead of the usual 8883. Clients
+  that assume plain MQTT on 1883 fail to connect, which is the intended behaviour.
 - **Flask development server** in the ML service. Enough for this load; a production deployment
   would use a WSGI server such as gunicorn.
 - **Single instance of each service.** No broker or database replication; the volumes are the only
