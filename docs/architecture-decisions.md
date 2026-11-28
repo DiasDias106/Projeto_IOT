@@ -28,7 +28,7 @@ Related documents: [design-plan.md](../design-plan.md) (original design),
 | 12 | Data quality | Keep and flag suspicious data; dead-letter table for unusable messages |
 | 13 | Time | Event time drives the logic; wall clock only for the live refresh |
 | 14 | Dashboard data paths | Live values pushed over MQTT; history queried from MySQL |
-| 15 | ML service | Separate Flask service over HTTPS; K-Means retrained every 6 h of event time |
+| 15 | ML service | Separate Flask service over HTTPS; K-Means profiles and Isolation Forest anomalies, retrained every 6 h of event time |
 | 16 | Dashboard technology | Node-RED with node-red-dashboard, worldmap and a TLS-capable MySQL node |
 | 17 | Start-up order | Health checks on every service; dependents wait until they are healthy |
 | 18 | Reproducibility and testing | Setup and run scripts, generated secrets, automated tests |
@@ -309,40 +309,70 @@ same rows, flags and trainings as a real-time replay.
 ## 14. Dashboard data paths: push for live, query for history
 
 **Decision.** The live dashboard (stage 2) receives its data over MQTT: the retained per-station
-topics and `live_summary`. The historical dashboard (stage 1) runs SQL queries against MySQL when
-it opens, every 60 s and when the operator changes the filters.
+topics and `live_summary`, every 2 s. Trends and alerts that need history (trips, energy and
+duration per hour over the last 24 h of event time, high-demand and idle stations) are queried from
+MySQL every 10 s. The historical dashboard (stage 1) runs SQL queries when it opens, every 60 s and
+when the operator applies new filters.
 
-**Consequences.** The live view updates within 2 s without load on the database. Because the
-historical view always reads the database, data arriving in stage 2 appears in the stage 1 dashboard
-automatically, as the professor required. Its period, granularity and quality filter are set by the
-operator.
+**Consequences.** The live view updates within 2 s without polling the database for station state.
+Because the historical view always reads the database, data arriving in stage 2 appears in the
+stage 1 dashboard automatically, as the professor required. Its period, granularity and quality
+filter are set by the operator.
 
-## 15. ML service: separate Flask API, K-Means, history of profiles
+**Dashboard content, mapped to the specification.**
+
+| Requirement | Where |
+|---|---|
+| Hourly, daily and weekly trends in trips | Trip Volume, granularity filter: hourly timeline, daily, day of week and hour of day (the last two as an average per day, since the data covers 1 or 2 of each weekday) |
+| Energy per hour, day and week | Energy Consumption, same granularity filter |
+| Average and total duration for selected periods | Trip Duration: totals and averages by user type for the chosen dates |
+| Trips by time of day | Time of Day, with the specification's four windows, by user type |
+| Estimated cost over time | Revenue, same granularity filter, by user type |
+| Patterns per station and user type; frequently empty or full | Station Utilisation table: departures, arrivals, net flow, casual and e-bike share, occupancy, share of time empty (highlighted from 20 %) and full (from 10 %) |
+| Live active trips and station occupancy | Live Metrics, and occupancy tiles for all 83 stations |
+| Aggregated metrics over time | Trips, energy and average duration per hour, last 24 h of event time |
+| Cluster assignments and their evolution | Map coloured by profile, profile table, stations per profile and silhouette per training, stations that changed profile |
+| Patterns and anomalies for operators | Alerts (empty or full for more than 1 h, high demand in the last 3 h, no departure in 24 h) and the anomalous stations |
+
+## 15. ML service: separate Flask API, two unsupervised models, history of profiles
 
 **Decision.** A separate container (Flask over HTTPS) with `POST /train`, `GET /clusters` and
 `GET /health`. The processor requests a training after stage 1 and then every 6 hours of event time.
 The training runs in a background thread so it never delays ingestion; one training at a time.
 
-- Features per station, from `OK` trips and forward-filled status: turnover (trips per dock per day),
-  net flow (arrivals minus departures per day), mean duration, share of e-bike trips, share of casual
-  users, time-weighted occupancy, share of time empty and share of time full.
-- `StandardScaler`, then K-Means for k = 3, 4 and 5 (`n_init=10`, fixed seed); the k with the best
-  silhouette score wins.
-- Clusters are renumbered by turnover (0 = least used), so a cluster number keeps its meaning across
-  trainings and the evolution of the profiles can be shown.
-- Each training adds a new set of rows to `station_clusters`, with the feature values, k and
-  silhouette, stamped with the event time of the newest data.
+- **Features per station**, from `OK` trips and forward-filled status: turnover (trips per dock per
+  day), net flow per dock per day (arrivals minus departures), mean duration, share of e-bike trips,
+  share of casual users, time-weighted occupancy, share of time empty and share of time full. Volumes
+  are divided by the station capacity, so that a large station is not unusual only because of its
+  size. The raw net flow (bikes per day) is stored for the dashboard but not used by the models.
+- **Profiles (K-Means).** `StandardScaler`, values clipped to ±3 standard deviations, then K-Means
+  for k = 3, 4 and 5 (`n_init=10`, fixed seed); the k with the best silhouette score wins. Clusters
+  are renumbered by turnover (0 = least used), so a profile number keeps its meaning across
+  trainings. The dashboard names each profile from the features where it differs most from the
+  network average (for example "low use, often empty, e-bike heavy").
+- **Anomalous stations (Isolation Forest)** on the same standardised features, with an expected
+  share of 5 % (about 4 of 83 stations). It answers a different question from the profiles: which
+  stations behave unlike any other and deserve a closer look by the operators.
+- Each training adds a new set of rows to `station_clusters`, stamped with the event time of the
+  newest data. The features, the anomaly score and the anomaly flag are stored in its JSON column,
+  so the second model needed no schema change.
+
+**Why the clipping and the per-dock net flow.** In the first version, Grove St PATH formed a cluster
+of its own in every training. Next to a PATH train station, it receives about 26 more bikes than it
+sends each day, far above any other station, and one extreme point is enough to pull a K-Means
+centroid. Clipping and per-dock volumes remove that effect, and the Isolation Forest now reports the
+station explicitly as an anomaly instead.
 
 **Alternatives.** Training inside the processor (couples a slow, CPU-heavy job to ingestion);
 DBSCAN (no fixed number of profiles, harder to name and compare); hierarchical clustering (fine for
-83 stations, but no `predict` for new data).
+83 stations, but no `predict` for new data); removing outliers before clustering (hides exactly the
+stations the operators should look at).
 
-**Evidence.** 11 trainings during the stage 1 and stage 2 run, k = 4 in 10 of them, silhouette about
-0.25 to 0.27.
-
-**Known issue.** One station (Grove St PATH) forms a cluster on its own because its net flow is far
-above the others. Normalising the net flow by capacity, or treating such stations as anomalies, is
-under consideration.
+**Evidence.** 11 trainings during the stage 1 and stage 2 run. No cluster has a single station
+(smallest: 6 stations); k = 3 in 9 trainings, silhouette 0.24 to 0.26. The anomalies are stable
+across trainings: Grove St PATH, Grant Ave & MLK Dr, Liberty Light Rail and Bergen Ave & Stegman St
+are flagged in every training. 6 unit tests (`ml/tests/`) cover the profiles, their numbering and
+the anomaly detection.
 
 ## 16. Dashboard technology: Node-RED
 
@@ -402,4 +432,6 @@ showing data.
 - **Single instance of each service.** No broker or database replication; the volumes are the only
   persistence.
 - **Certificates** are valid for 825 days and are not rotated automatically.
-- **ML.** A single-station cluster and a modest silhouette score (decision 15).
+- **ML.** The silhouette score is modest (about 0.25): station behaviour is a continuum rather than
+  well-separated groups. The profiles are still stable and interpretable (decision 15). When k
+  changes between trainings, profile numbers are not directly comparable across that change.
