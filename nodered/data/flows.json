@@ -82,7 +82,7 @@
       "name": "Citi Bike Operations",
       "hideToolbar": "false",
       "allowSwipe": "false",
-      "lockMenu": "false",
+      "lockMenu": "icon",
       "allowTempTheme": "true",
       "dateFormat": "YYYY-MM-DD",
       "sizes": {
@@ -101,8 +101,8 @@
     "id": "tab_historical",
     "type": "ui_tab",
     "name": "Historical Analytics",
-    "icon": "",
-    "order": 1,
+    "icon": "fa-line-chart",
+    "order": 3,
     "disabled": false,
     "hidden": false
   },
@@ -110,8 +110,8 @@
     "id": "tab_live",
     "type": "ui_tab",
     "name": "Live Operations",
-    "icon": "",
-    "order": 2,
+    "icon": "fa-tachometer",
+    "order": 1,
     "disabled": false,
     "hidden": false
   },
@@ -119,8 +119,8 @@
     "id": "tab_map",
     "type": "ui_tab",
     "name": "Map & Station Profiles",
-    "icon": "",
-    "order": 3,
+    "icon": "fa-map-marker",
+    "order": 2,
     "disabled": false,
     "hidden": false
   },
@@ -129,7 +129,7 @@
     "type": "ui_group",
     "name": "Filters",
     "tab": "tab_historical",
-    "order": 1,
+    "order": 2,
     "disp": true,
     "width": 24,
     "collapse": false
@@ -137,9 +137,9 @@
   {
     "id": "grp_trends",
     "type": "ui_group",
-    "name": "Trip Volume",
+    "name": "Trip Volume (trips started, by user type)",
     "tab": "tab_historical",
-    "order": 2,
+    "order": 3,
     "disp": true,
     "width": 24,
     "collapse": false
@@ -147,9 +147,9 @@
   {
     "id": "grp_energy",
     "type": "ui_group",
-    "name": "Energy Consumption",
+    "name": "Energy Consumption (kWh, e-bikes only)",
     "tab": "tab_historical",
-    "order": 3,
+    "order": 4,
     "disp": true,
     "width": 6,
     "collapse": false
@@ -157,9 +157,9 @@
   {
     "id": "grp_duration",
     "type": "ui_group",
-    "name": "Trip Duration",
+    "name": "Trip Duration (by user type)",
     "tab": "tab_historical",
-    "order": 4,
+    "order": 5,
     "disp": true,
     "width": 6,
     "collapse": false
@@ -169,7 +169,7 @@
     "type": "ui_group",
     "name": "Time of Day",
     "tab": "tab_historical",
-    "order": 5,
+    "order": 6,
     "disp": true,
     "width": 6,
     "collapse": false
@@ -177,9 +177,9 @@
   {
     "id": "grp_revenue",
     "type": "ui_group",
-    "name": "Revenue",
+    "name": "Revenue (estimated, USD)",
     "tab": "tab_historical",
-    "order": 6,
+    "order": 7,
     "disp": true,
     "width": 6,
     "collapse": false
@@ -189,7 +189,7 @@
     "type": "ui_group",
     "name": "Station Utilisation (per station and user type)",
     "tab": "tab_historical",
-    "order": 7,
+    "order": 8,
     "disp": true,
     "width": 24,
     "collapse": false
@@ -199,7 +199,7 @@
     "type": "ui_group",
     "name": "Live Metrics",
     "tab": "tab_live",
-    "order": 1,
+    "order": 2,
     "disp": true,
     "width": 12,
     "collapse": false
@@ -209,7 +209,7 @@
     "type": "ui_group",
     "name": "Station map (colour = profile, black = flagged data)",
     "tab": "tab_map",
-    "order": 1,
+    "order": 2,
     "disp": true,
     "width": 14,
     "collapse": false
@@ -266,21 +266,21 @@
     "type": "tab",
     "label": "Historical Analytics",
     "disabled": false,
-    "info": ""
+    "info": "Historical Analytics page (stage 1 and stage 2 data from MySQL).\n\nThe filter form sends the period, granularity and quality flag to *Dispatch Queries*, which runs six queries and echoes the filter in use back to the form. Refreshed every 60 s, or every second when Live mode is on (*Live mode tick 1 s*; the formatters skip widgets whose data did not change)."
   },
   {
     "id": "flow_s2_id",
     "type": "tab",
     "label": "Live Operations",
     "disabled": false,
-    "info": ""
+    "info": "Live Operations page. Station state arrives over MQTT (`internal/status/+`, retained) and the KPIs every 2 s (`internal/live_summary`). The 24 h trend and the demand used by the alarms come from MySQL every 10 s. The broker connection, the live summary and the alarm counts also go to the System Health flow, which drives the status bar on every page."
   },
   {
     "id": "flow_clusters_id",
     "type": "tab",
     "label": "Map",
     "disabled": false,
-    "info": ""
+    "info": "Map & Station Profiles page: markers coloured by the K-Means profile, profile table, anomalies (Isolation Forest) and how the profiles evolve. The latest profiles are also shared in global context (`clusters`, `profileInfo`, `anomalies`) for the station panel on Live Operations."
   },
   {
     "id": "inject_s1_boot",
@@ -308,6 +308,35 @@
     ]
   },
   {
+    "id": "inj_s1_live",
+    "type": "inject",
+    "z": "flow_s1_id",
+    "name": "Live mode tick 1 s",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "1",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "5",
+    "topic": "live-tick",
+    "payload": "{}",
+    "payloadType": "json",
+    "x": 130,
+    "y": 100,
+    "wires": [
+      [
+        "fn_dispatcher_s1"
+      ]
+    ]
+  },
+  {
     "id": "w_filter_panel",
     "type": "ui_template",
     "z": "flow_s1_id",
@@ -315,11 +344,11 @@
     "name": "Filter Form",
     "order": 1,
     "width": 24,
-    "height": 1,
-    "format": "<div style=\"display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end;\">\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">Start Date</label>\n    <input type=\"date\" ng-model=\"filter.startDate\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n  </div>\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">End Date</label>\n    <input type=\"date\" ng-model=\"filter.endDate\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n  </div>\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">Granularity</label>\n    <select ng-model=\"filter.granularity\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n      <option value=\"hourly\">Hourly (timeline)</option>\n      <option value=\"daily\">Daily</option>\n      <option value=\"weekly\">Day of week (avg per day)</option>\n      <option value=\"hourofday\">Hour of day (avg per day)</option>\n    </select>\n  </div>\n  <div style=\"display:flex; flex-direction:column; gap:2px;\">\n    <label style=\"font-size:11px; color:#aaa;\">Quality Flag</label>\n    <select ng-model=\"filter.qualityFlag\" style=\"background:#181818; color:#eee; border:1px solid #444; padding:5px 8px; border-radius:3px;\">\n      <option value=\"OK\">OK</option>\n      <option value=\"ALL\">ALL</option>\n      <option value=\"MISSING_END\">MISSING_END</option>\n      <option value=\"MISSING_START\">MISSING_START</option>\n      <option value=\"INVALID_DURATION\">INVALID_DURATION</option>\n      <option value=\"OUT_OF_AREA\">OUT_OF_AREA</option>\n      <option value=\"OUTLIER_SHORT\">OUTLIER_SHORT</option>\n      <option value=\"OUTLIER_LONG\">OUTLIER_LONG</option>\n      <option value=\"NEVER_ENDED\">NEVER_ENDED</option>\n    </select>\n  </div>\n  <div>\n    <button class=\"md-raised md-button md-primary\" ng-click=\"sendFilter()\" style=\"margin:0; background:#1f77b4; color:#fff;\">\n      Apply\n    </button>\n  </div>\n</div>\n<script>\n(function(scope) {\n  function day(d) {\n    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);\n  }\n  scope.filter = scope.filter || {\n    startDate: new Date(2024, 2, 13),\n    endDate: new Date(2024, 2, 22),\n    granularity: 'daily',\n    qualityFlag: 'OK'\n  };\n  scope.sendFilter = function() {\n    scope.send({\n      payload: {\n        start_date: day(scope.filter.startDate) + ' 00:00:00',\n        end_date: day(scope.filter.endDate) + ' 23:59:59',\n        granularity: scope.filter.granularity,\n        quality_flag: scope.filter.qualityFlag\n      }\n    });\n  };\n})(scope);\n</script>\n",
+    "height": 2,
+    "format": "<div class=\"iot iot-box\">\n<div class=\"iot-row\" style=\"align-items:flex-end; gap:8px 14px;\">\n  <div>\n    <div class=\"iot-muted\" style=\"font-size:11px; margin-bottom:2px;\">Start date</div>\n    <input type=\"date\" class=\"iot-input\" ng-model=\"filter.startDate\" min=\"2024-03-13\" max=\"2024-03-22\" ng-change=\"touch()\">\n  </div>\n  <div>\n    <div class=\"iot-muted\" style=\"font-size:11px; margin-bottom:2px;\">End date</div>\n    <input type=\"date\" class=\"iot-input\" ng-model=\"filter.endDate\" min=\"2024-03-13\" max=\"2024-03-22\" ng-change=\"touch()\">\n  </div>\n  <div>\n    <div class=\"iot-muted\" style=\"font-size:11px; margin-bottom:2px;\">Granularity</div>\n    <select class=\"iot-input\" ng-model=\"filter.granularity\" ng-change=\"sendFilter()\">\n      <option value=\"hourly\">Hourly (timeline)</option>\n      <option value=\"daily\">Daily</option>\n      <option value=\"weekly\">Day of week (avg per day)</option>\n      <option value=\"hourofday\">Hour of day (avg per day)</option>\n    </select>\n  </div>\n  <div>\n    <div class=\"iot-muted\" style=\"font-size:11px; margin-bottom:2px;\">Data quality</div>\n    <select class=\"iot-input\" ng-model=\"filter.qualityFlag\" ng-change=\"sendFilter()\" title=\"OK = trips that passed every data-quality check\">\n      <option value=\"OK\">OK (clean trips)</option>\n      <option value=\"ALL\">ALL</option>\n      <option value=\"MISSING_END\">MISSING_END</option>\n      <option value=\"MISSING_START\">MISSING_START</option>\n      <option value=\"INVALID_DURATION\">INVALID_DURATION</option>\n      <option value=\"OUT_OF_AREA\">OUT_OF_AREA</option>\n      <option value=\"OUTLIER_SHORT\">OUTLIER_SHORT</option>\n      <option value=\"OUTLIER_LONG\">OUTLIER_LONG</option>\n      <option value=\"NEVER_ENDED\">NEVER_ENDED</option>\n    </select>\n  </div>\n  <button class=\"md-raised md-button md-primary\" ng-click=\"sendFilter()\" ng-disabled=\"!!error\" style=\"margin:0; background:#1f77b4; color:#fff; min-height:28px; line-height:28px;\">Apply</button>\n  <button class=\"iot-chip\" ng-click=\"reset()\" title=\"Whole dataset, daily, OK trips\">Reset</button>\n  <button class=\"iot-chip\" ng-class=\"{'live-on': filter.live}\" ng-click=\"toggleLive()\" style=\"margin-left:auto;\"\n          title=\"On: every chart and table refreshes every second with the filter in use, to watch stage 2 data arrive (Client 1 publishing). Off: refresh every 60 s and when you press Apply.\">\n    <span class=\"iot-dot\" ng-class=\"filter.live ? 'ok pulse' : 'off'\"></span>Live mode <b>{{filter.live ? 'ON' : 'OFF'}}</b></button>\n</div>\n<div class=\"iot-row\" style=\"margin-top:6px; gap:4px 6px;\">\n  <span class=\"iot-muted\">Quick range</span>\n  <button class=\"iot-chip\" ng-repeat=\"p in presets\" ng-class=\"{on: isPreset(p)}\" ng-click=\"usePreset(p)\" title=\"{{p.help}}\">{{p.label}}</button>\n  <span style=\"margin-left:8px; color:#ff6b5e;\" ng-if=\"error\"><i class=\"fa fa-exclamation-circle\"></i> {{error}}</span>\n  <span style=\"margin-left:8px; color:#f5b041;\" ng-if=\"!error && dirty\"><i class=\"fa fa-pencil\"></i> Dates changed: press Apply</span>\n  <span style=\"margin-left:8px;\" ng-if=\"active\"><span class=\"iot-muted\">Showing</span> <b>{{active.text}}</b>\n    <span class=\"iot-muted iot-opt\">&middot; refreshed at {{active.refreshed}} &middot; {{active.live ? 'live mode: every second' : 'auto-refresh every 60 s, or press Apply'}}</span></span>\n</div>\n</div>\n<script>\n(function (scope) {\n  function day(d) {\n    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);\n  }\n  function parse(s) { var p = String(s).slice(0, 10).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }\n  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\n  function nice(s) { var d = parse(s); return d.getDate() + ' ' + MON[d.getMonth()]; }\n  var GRAN = { hourly: 'hourly', daily: 'daily', weekly: 'by day of week', hourofday: 'by hour of day' };\n  function defaults() { return { startDate: new Date(2024, 2, 13), endDate: new Date(2024, 2, 22), granularity: 'daily', qualityFlag: 'OK', live: false }; }\n  scope.presets = [\n    { label: 'Whole dataset', start: '2024-03-13', end: '2024-03-22', help: '13 to 22 March 2024 (stage 1 + stage 2)' },\n    { label: 'Stage 1 (offline)', start: '2024-03-13', end: '2024-03-19', help: '13 to 19 March: loaded in bulk at start-up' },\n    { label: 'Stage 2 (online)', start: '2024-03-20', end: '2024-03-22', help: '20 to 22 March: replayed over MQTT by Client 1' }\n  ];\n  scope.filter = scope.filter || defaults();\n  function validate() {\n    var f = scope.filter;\n    if (!f.startDate || !f.endDate) return 'Pick a start and an end date';\n    if (f.startDate > f.endDate) return 'The start date is after the end date';\n    return '';\n  }\n  scope.touch = function () { scope.error = validate(); scope.dirty = true; };\n  scope.isPreset = function (p) {\n    var f = scope.filter;\n    return !!(f.startDate && f.endDate) && day(f.startDate) === p.start && day(f.endDate) === p.end;\n  };\n  scope.sendFilter = function () {\n    scope.error = validate();\n    if (scope.error) return;\n    scope.dirty = false;\n    scope.send({ payload: {\n      start_date: day(scope.filter.startDate) + ' 00:00:00',\n      end_date: day(scope.filter.endDate) + ' 23:59:59',\n      granularity: scope.filter.granularity,\n      quality_flag: scope.filter.qualityFlag,\n      live: !!scope.filter.live\n    } });\n  };\n  scope.usePreset = function (p) { scope.filter.startDate = parse(p.start); scope.filter.endDate = parse(p.end); scope.sendFilter(); };\n  scope.reset = function () { var live = scope.filter.live; scope.filter = defaults(); scope.filter.live = live; scope.sendFilter(); };\n  scope.toggleLive = function () {\n    scope.filter.live = !scope.filter.live;\n    scope.sendFilter();\n    if (scope.error) scope.filter.live = !scope.filter.live;   // not applied: invalid dates\n  };\n  // Dispatch Queries echoes the filter in use: the form shows it after a page reload, the 60 s refresh\n  // or a change made in another browser (unless dates are being edited here).\n  scope.$watch('msg', function (msg) {\n    if (!msg || !msg.payload || !msg.payload.active) return;\n    var a = msg.payload.active;\n    scope.active = {\n      text: nice(a.start_date) + ' to ' + nice(a.end_date) + ' 2024, ' + (GRAN[a.granularity] || a.granularity) + ', quality ' + a.quality_flag,\n      refreshed: new Date(msg.payload.refreshedAt || Date.now()).toLocaleTimeString(),\n      live: !!a.live\n    };\n    if (!scope.dirty) {\n      var f = scope.filter || {};\n      var same = f.startDate && f.endDate && day(f.startDate) === String(a.start_date).slice(0, 10) &&\n        day(f.endDate) === String(a.end_date).slice(0, 10) && f.granularity === a.granularity &&\n        f.qualityFlag === a.quality_flag && !!f.live === !!a.live;\n      if (!same) scope.filter = { startDate: parse(a.start_date), endDate: parse(a.end_date), granularity: a.granularity, qualityFlag: a.quality_flag, live: !!a.live };\n      scope.error = '';\n    }\n  });\n})(scope);\n</script>",
     "storeOutMessages": false,
     "fwdInMessages": false,
-    "resendOnRefresh": false,
+    "resendOnRefresh": true,
     "templateScope": "local",
     "className": "",
     "x": 160,
@@ -335,8 +364,8 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Dispatch Queries",
-    "func": "// A filter from the form is kept; the periodic refresh (empty payload) reuses it.\nvar p = msg.payload || {};\nif (p.start_date) flow.set('filters', p);\nelse p = flow.get('filters') || {};\nvar g = p.granularity || 'daily';\nvar params = {\n    start_date: p.start_date || '2024-03-13 00:00:00',\n    end_date: p.end_date || '2024-03-22 23:59:59',\n    quality_flag: p.quality_flag || 'OK'\n};\n\n// Time bucket per granularity. 'weekly' is the trend along the days of the week and 'hourofday'\n// the daily profile; both are shown as an average per day (the dataset has 1 or 2 of each weekday).\nfunction bucket(col) {\n    if (g === 'hourly') return \"DATE_FORMAT(\" + col + \", '%Y-%m-%d %H:00')\";\n    if (g === 'weekly') return \"CONCAT(WEEKDAY(\" + col + \"), '-', LEFT(DAYNAME(\" + col + \"), 3))\";\n    if (g === 'hourofday') return \"LPAD(HOUR(\" + col + \"), 2, '0')\";\n    return \"DATE_FORMAT(\" + col + \", '%Y-%m-%d')\";\n}\nvar B = bucket('started_at');\nvar DAYS = \"COUNT(DISTINCT DATE(started_at)) AS days\";\nvar WHERE = \"started_at >= :start_date AND started_at <= :end_date \" +\n    \"AND (quality_flag = :quality_flag OR :quality_flag = 'ALL')\";\nvar FLAG = \"(quality_flag = :quality_flag OR :quality_flag = 'ALL')\";\n\nvar q1 = \"SELECT \" + B + \" AS bucket, member_casual, COUNT(*) AS n, \" + DAYS +\n    \" FROM trips WHERE \" + WHERE + \" GROUP BY bucket, member_casual ORDER BY bucket;\";\n\nvar q2 = \"SELECT \" + B + \" AS bucket, ROUND(COALESCE(SUM(energy_kwh), 0), 3) AS kwh, \" +\n    \"COUNT(*) AS ebike_trips, \" + DAYS +\n    \" FROM trips WHERE rideable_type = 'electric_bike' AND \" + WHERE +\n    \" GROUP BY bucket ORDER BY bucket;\";\n\nvar q3 = \"SELECT member_casual, COUNT(*) AS total_trips, \" +\n    \"COALESCE(SUM(duration_s), 0) AS total_s, \" +\n    \"SUM(duration_s < 300) AS under_5m, \" +\n    \"SUM(duration_s >= 300 AND duration_s < 900) AS m5_to_15m, \" +\n    \"SUM(duration_s >= 900 AND duration_s < 1800) AS m15_to_30m, \" +\n    \"SUM(duration_s >= 1800 AND duration_s < 3600) AS m30_to_60m, \" +\n    \"SUM(duration_s >= 3600) AS over_60m \" +\n    \"FROM trips WHERE \" + WHERE + \" GROUP BY member_casual;\";\n\n// Windows from the specification: night 00-06, morning 06-12, afternoon 12-18, evening 18-24\nvar q4 = \"SELECT CASE WHEN HOUR(started_at) < 6 THEN 0 WHEN HOUR(started_at) < 12 THEN 1 \" +\n    \"WHEN HOUR(started_at) < 18 THEN 2 ELSE 3 END AS slot, member_casual, COUNT(*) AS n \" +\n    \"FROM trips WHERE \" + WHERE + \" GROUP BY slot, member_casual ORDER BY slot;\";\n\nvar q5 = \"SELECT \" + B + \" AS bucket, member_casual, ROUND(COALESCE(SUM(cost_usd), 0), 2) AS usd, \" +\n    DAYS + \" FROM trips WHERE \" + WHERE + \" GROUP BY bucket, member_casual ORDER BY bucket;\";\n\n// Per station: departures and arrivals by user type, and from the status history the share of\n// time empty / full and the mean occupancy. A status row is valid until the next one of the same\n// station (forward fill); the last one until the end of the period or of the data.\nvar q6 = \"SELECT s.station_id, s.name, s.city, s.capacity, \" +\n    \"COALESCE(d.dep, 0) AS dep, COALESCE(d.dep_casual, 0) AS dep_casual, \" +\n    \"COALESCE(d.dep_ebike, 0) AS dep_ebike, COALESCE(a.arr, 0) AS arr, \" +\n    \"o.pct_empty, o.pct_full, o.avg_bikes \" +\n    \"FROM stations s \" +\n    \"LEFT JOIN (SELECT start_station_id AS sid, COUNT(*) AS dep, SUM(member_casual = 'casual') AS dep_casual, \" +\n    \"  SUM(rideable_type = 'electric_bike') AS dep_ebike FROM trips WHERE \" + WHERE +\n    \"  GROUP BY start_station_id) d ON d.sid = s.station_id \" +\n    \"LEFT JOIN (SELECT end_station_id AS sid, COUNT(*) AS arr FROM trips \" +\n    \"  WHERE ended_at >= :start_date AND ended_at <= :end_date AND \" + FLAG +\n    \"  GROUP BY end_station_id) a ON a.sid = s.station_id \" +\n    \"LEFT JOIN (SELECT station_id, \" +\n    \"  SUM(IF(num_bikes_available = 0, dur, 0)) / NULLIF(SUM(dur), 0) AS pct_empty, \" +\n    \"  SUM(IF(num_docks_available = 0, dur, 0)) / NULLIF(SUM(dur), 0) AS pct_full, \" +\n    \"  SUM(num_bikes_available * dur) / NULLIF(SUM(dur), 0) AS avg_bikes \" +\n    \"  FROM (SELECT st.station_id, st.num_bikes_available, st.num_docks_available, \" +\n    \"    GREATEST(0, TIMESTAMPDIFF(SECOND, st.ts, LEAST(COALESCE(LEAD(st.ts) OVER (PARTITION BY st.station_id ORDER BY st.ts, st.seq), x.data_end), x.data_end))) AS dur \" +\n    \"    FROM station_status st, (SELECT LEAST(CAST(:end_date AS DATETIME), MAX(ts)) AS data_end FROM station_status) x \" +\n    \"    WHERE st.ts >= :start_date AND st.ts <= :end_date) seg \" +\n    \"  GROUP BY station_id) o ON o.station_id = s.station_id \" +\n    \"ORDER BY dep DESC;\";\n\nfunction out(topic) { return { topic: topic, payload: params, granularity: g }; }\nreturn [out(q1), out(q2), out(q3), out(q4), out(q5), out(q6)];\n",
-    "outputs": 6,
+    "func": "// A filter from the form is kept; the periodic refresh (empty payload) reuses it.\nvar p = msg.payload || {};\nif (p.start_date) flow.set('filters', p);\nelse p = flow.get('filters') || {};\n// Live mode (toggle in the form): the 1 s tick refreshes everything with the filter in use.\n// Off: only Apply and the 60 s refresh. A tick is skipped while the previous refresh is still running.\nvar live = msg.topic === 'live-tick';\nif (live) {\n    if (!p.live) return null;\n    if ((flow.get('inflight') || 0) > 0 && Date.now() - (flow.get('liveAt') || 0) < 10000) return null;\n    flow.set('inflight', 6);\n    flow.set('liveAt', Date.now());\n}\nvar g = p.granularity || 'daily';\nvar params = {\n    start_date: p.start_date || '2024-03-13 00:00:00',\n    end_date: p.end_date || '2024-03-22 23:59:59',\n    quality_flag: p.quality_flag || 'OK'\n};\n\n// Time bucket per granularity. 'weekly' is the trend along the days of the week and 'hourofday'\n// the daily profile; both are shown as an average per day (the dataset has 1 or 2 of each weekday).\nfunction bucket(col) {\n    if (g === 'hourly') return \"DATE_FORMAT(\" + col + \", '%Y-%m-%d %H:00')\";\n    if (g === 'weekly') return \"CONCAT(WEEKDAY(\" + col + \"), '-', LEFT(DAYNAME(\" + col + \"), 3))\";\n    if (g === 'hourofday') return \"LPAD(HOUR(\" + col + \"), 2, '0')\";\n    return \"DATE_FORMAT(\" + col + \", '%Y-%m-%d')\";\n}\nvar B = bucket('started_at');\nvar DAYS = \"COUNT(DISTINCT DATE(started_at)) AS days\";\nvar WHERE = \"started_at >= :start_date AND started_at <= :end_date \" +\n    \"AND (quality_flag = :quality_flag OR :quality_flag = 'ALL')\";\nvar FLAG = \"(quality_flag = :quality_flag OR :quality_flag = 'ALL')\";\n\nvar q1 = \"SELECT \" + B + \" AS bucket, member_casual, COUNT(*) AS n, \" + DAYS +\n    \" FROM trips WHERE \" + WHERE + \" GROUP BY bucket, member_casual ORDER BY bucket;\";\n\nvar q2 = \"SELECT \" + B + \" AS bucket, ROUND(COALESCE(SUM(energy_kwh), 0), 3) AS kwh, \" +\n    \"COUNT(*) AS ebike_trips, \" + DAYS +\n    \" FROM trips WHERE rideable_type = 'electric_bike' AND \" + WHERE +\n    \" GROUP BY bucket ORDER BY bucket;\";\n\nvar q3 = \"SELECT member_casual, COUNT(*) AS total_trips, \" +\n    \"COALESCE(SUM(duration_s), 0) AS total_s, \" +\n    \"SUM(duration_s < 300) AS under_5m, \" +\n    \"SUM(duration_s >= 300 AND duration_s < 900) AS m5_to_15m, \" +\n    \"SUM(duration_s >= 900 AND duration_s < 1800) AS m15_to_30m, \" +\n    \"SUM(duration_s >= 1800 AND duration_s < 3600) AS m30_to_60m, \" +\n    \"SUM(duration_s >= 3600) AS over_60m \" +\n    \"FROM trips WHERE \" + WHERE + \" GROUP BY member_casual;\";\n\n// Windows from the specification: night 00-06, morning 06-12, afternoon 12-18, evening 18-24\nvar q4 = \"SELECT CASE WHEN HOUR(started_at) < 6 THEN 0 WHEN HOUR(started_at) < 12 THEN 1 \" +\n    \"WHEN HOUR(started_at) < 18 THEN 2 ELSE 3 END AS slot, member_casual, COUNT(*) AS n \" +\n    \"FROM trips WHERE \" + WHERE + \" GROUP BY slot, member_casual ORDER BY slot;\";\n\nvar q5 = \"SELECT \" + B + \" AS bucket, member_casual, ROUND(COALESCE(SUM(cost_usd), 0), 2) AS usd, \" +\n    DAYS + \" FROM trips WHERE \" + WHERE + \" GROUP BY bucket, member_casual ORDER BY bucket;\";\n\n// Per station: departures and arrivals by user type, and from the status history the share of\n// time empty / full and the mean occupancy. A status row is valid until the next one of the same\n// station (forward fill); the last one until the end of the period or of the data.\nvar q6 = \"SELECT s.station_id, s.name, s.city, s.capacity, \" +\n    \"COALESCE(d.dep, 0) AS dep, COALESCE(d.dep_casual, 0) AS dep_casual, \" +\n    \"COALESCE(d.dep_ebike, 0) AS dep_ebike, COALESCE(a.arr, 0) AS arr, \" +\n    \"o.pct_empty, o.pct_full, o.avg_bikes \" +\n    \"FROM stations s \" +\n    \"LEFT JOIN (SELECT start_station_id AS sid, COUNT(*) AS dep, SUM(member_casual = 'casual') AS dep_casual, \" +\n    \"  SUM(rideable_type = 'electric_bike') AS dep_ebike FROM trips WHERE \" + WHERE +\n    \"  GROUP BY start_station_id) d ON d.sid = s.station_id \" +\n    \"LEFT JOIN (SELECT end_station_id AS sid, COUNT(*) AS arr FROM trips \" +\n    \"  WHERE ended_at >= :start_date AND ended_at <= :end_date AND \" + FLAG +\n    \"  GROUP BY end_station_id) a ON a.sid = s.station_id \" +\n    \"LEFT JOIN (SELECT station_id, \" +\n    \"  SUM(IF(num_bikes_available = 0, dur, 0)) / NULLIF(SUM(dur), 0) AS pct_empty, \" +\n    \"  SUM(IF(num_docks_available = 0, dur, 0)) / NULLIF(SUM(dur), 0) AS pct_full, \" +\n    \"  SUM(num_bikes_available * dur) / NULLIF(SUM(dur), 0) AS avg_bikes \" +\n    \"  FROM (SELECT st.station_id, st.num_bikes_available, st.num_docks_available, \" +\n    \"    GREATEST(0, TIMESTAMPDIFF(SECOND, st.ts, LEAST(COALESCE(LEAD(st.ts) OVER (PARTITION BY st.station_id ORDER BY st.ts, st.seq), x.data_end), x.data_end))) AS dur \" +\n    \"    FROM station_status st, (SELECT LEAST(CAST(:end_date AS DATETIME), MAX(ts)) AS data_end FROM station_status) x \" +\n    \"    WHERE st.ts >= :start_date AND st.ts <= :end_date) seg \" +\n    \"  GROUP BY station_id) o ON o.station_id = s.station_id \" +\n    \"ORDER BY dep DESC;\";\n\nfunction out(topic) { return { topic: topic, payload: params, granularity: g, live: live }; }\n// 7th output: the filter in use, back to the form (right after a page reload too)\nvar echo = { payload: { active: { start_date: params.start_date, end_date: params.end_date, granularity: g,\n    quality_flag: params.quality_flag, live: Boolean(p.live) }, refreshedAt: Date.now() } };\nreturn [out(q1), out(q2), out(q3), out(q4), out(q5), out(q6), echo];\n",
+    "outputs": 7,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
@@ -362,6 +391,9 @@
       ],
       [
         "sql_v6_stations"
+      ],
+      [
+        "w_filter_panel"
       ]
     ]
   },
@@ -384,7 +416,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Volume",
-    "func": "var g = msg.granularity || 'daily';\nvar avg = (g === 'weekly' || g === 'hourofday');\nfunction label(b) {\n    if (g === 'weekly') return String(b).split('-')[1];\n    if (g === 'hourofday') return b + 'h';\n    return b;\n}\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar buckets = [], seen = {}, member = {}, casual = {};\nrows.forEach(function(r) {\n    if (!seen[r.bucket]) { seen[r.bucket] = true; buckets.push(r.bucket); }\n    var v = avg ? Number(r.n) / Math.max(1, Number(r.days)) : Number(r.n);\n    if (r.member_casual === 'member') member[r.bucket] = Math.round(v * 10) / 10;\n    else casual[r.bucket] = Math.round(v * 10) / 10;\n});\nbuckets.sort();\nif (!buckets.length) return { payload: [{ series: ['Member', 'Casual'], data: [[0], [0]], labels: ['No data'] }] };\nreturn { payload: [{\n    series: [avg ? 'Member (trips/day)' : 'Member', avg ? 'Casual (trips/day)' : 'Casual'],\n    data: [buckets.map(function(b) { return member[b] || 0; }), buckets.map(function(b) { return casual[b] || 0; })],\n    labels: buckets.map(label)\n}] };\n",
+    "func": "// Live mode: this query of the 1 s refresh is done\nif (msg.live) flow.set('inflight', Math.max(0, (flow.get('inflight') || 0) - 1));\nvar result = (function() {\nvar g = msg.granularity || 'daily';\nvar avg = (g === 'weekly' || g === 'hourofday');\nfunction label(b) {\n    if (g === 'weekly') return String(b).split('-')[1];\n    if (g === 'hourofday') return b + 'h';\n    return b;\n}\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar buckets = [], seen = {}, member = {}, casual = {};\nrows.forEach(function(r) {\n    if (!seen[r.bucket]) { seen[r.bucket] = true; buckets.push(r.bucket); }\n    var v = avg ? Number(r.n) / Math.max(1, Number(r.days)) : Number(r.n);\n    if (r.member_casual === 'member') member[r.bucket] = Math.round(v * 10) / 10;\n    else casual[r.bucket] = Math.round(v * 10) / 10;\n});\nbuckets.sort();\nif (!buckets.length) return { payload: [{ series: ['Member', 'Casual'], data: [[0], [0]], labels: ['No data'] }] };\nreturn { payload: [{\n    series: [avg ? 'Member (trips/day)' : 'Member', avg ? 'Casual (trips/day)' : 'Casual'],\n    data: [buckets.map(function(b) { return member[b] || 0; }), buckets.map(function(b) { return casual[b] || 0; })],\n    labels: buckets.map(label)\n}] };\n})();\n// Live mode: skip widgets whose data did not change (no redraw every second)\nvar key = JSON.stringify(result);\nif (msg.live && context.get('last') === key) return null;\ncontext.set('last', key);\nreturn result;\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -462,7 +494,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Energy",
-    "func": "var g = msg.granularity || 'daily';\nvar avg = (g === 'weekly' || g === 'hourofday');\nfunction label(b) {\n    if (g === 'weekly') return String(b).split('-')[1];\n    if (g === 'hourofday') return b + 'h';\n    return b;\n}\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar labels = [], data = [], totalKwh = 0, trips = 0;\nrows.forEach(function(r) {\n    var kwh = Number(r.kwh || 0);\n    totalKwh += kwh;\n    trips += Number(r.ebike_trips || 0);\n    labels.push(label(r.bucket));\n    data.push(Math.round((avg ? kwh / Math.max(1, Number(r.days)) : kwh) * 100) / 100);\n});\nvar unit = {hourly: 'kWh per hour', daily: 'kWh per day', weekly: 'avg kWh per day', hourofday: 'avg kWh per day'}[g];\nvar kpi = { payload: 'Total: ' + totalKwh.toFixed(1) + ' kWh | E-bike trips: ' + trips +\n    ' | Avg: ' + (trips ? (totalKwh / trips).toFixed(3) : '0.000') + ' kWh/trip' };\nif (!labels.length) { labels = ['No data']; data = [0]; }\nreturn [kpi, { payload: [{ series: [unit], data: [data], labels: labels }] }];\n",
+    "func": "// Live mode: this query of the 1 s refresh is done\nif (msg.live) flow.set('inflight', Math.max(0, (flow.get('inflight') || 0) - 1));\nvar result = (function() {\nvar g = msg.granularity || 'daily';\nvar avg = (g === 'weekly' || g === 'hourofday');\nfunction label(b) {\n    if (g === 'weekly') return String(b).split('-')[1];\n    if (g === 'hourofday') return b + 'h';\n    return b;\n}\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar labels = [], data = [], totalKwh = 0, trips = 0;\nrows.forEach(function(r) {\n    var kwh = Number(r.kwh || 0);\n    totalKwh += kwh;\n    trips += Number(r.ebike_trips || 0);\n    labels.push(label(r.bucket));\n    data.push(Math.round((avg ? kwh / Math.max(1, Number(r.days)) : kwh) * 100) / 100);\n});\nvar unit = {hourly: 'kWh per hour', daily: 'kWh per day', weekly: 'avg kWh per day', hourofday: 'avg kWh per day'}[g];\nvar kpi = { payload: [\n    { label: 'Total energy', value: totalKwh.toFixed(1), unit: 'kWh' },\n    { label: 'E-bike trips', value: trips.toLocaleString('en-US'), unit: '' },\n    { label: 'Average per e-bike trip', value: trips ? (totalKwh / trips).toFixed(3) : '0.000', unit: 'kWh' }\n] };\nif (!labels.length) { labels = ['No data']; data = [0]; }\nreturn [kpi, { payload: [{ series: [unit], data: [data], labels: labels }] }];\n})();\n// Live mode: skip widgets whose data did not change (no redraw every second)\nvar key = JSON.stringify(result);\nif (msg.live && context.get('last') === key) return null;\ncontext.set('last', key);\nreturn result;\n",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -482,16 +514,18 @@
   },
   {
     "id": "kpi_v2_energy",
-    "type": "ui_text",
+    "type": "ui_template",
     "z": "flow_s1_id",
     "group": "grp_energy",
     "name": "Energy Summary",
     "order": 1,
     "width": 6,
-    "height": 1,
-    "label": "",
-    "format": "{{msg.payload}}",
-    "layout": "col-center",
+    "height": 2,
+    "format": "<div class=\"iot iot-stats iot-box\">\n  <div class=\"iot-stat\" ng-repeat=\"s in msg.payload track by $index\" title=\"{{s.label}}\">\n    <div class=\"v\">{{s.value}}<small ng-if=\"s.unit\">{{s.unit}}</small></div><div class=\"l\">{{s.label}}</div>\n  </div>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
     "className": "",
     "x": 1150,
     "y": 120,
@@ -554,7 +588,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Duration",
-    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar tot = {trips: 0, s: 0}, by = {};\nvar keys = ['under_5m', 'm5_to_15m', 'm15_to_30m', 'm30_to_60m', 'over_60m'];\nrows.forEach(function(r) {\n    tot.trips += Number(r.total_trips); tot.s += Number(r.total_s);\n    by[r.member_casual] = r;\n});\nfunction avgMin(r) { return r && Number(r.total_trips) ? (Number(r.total_s) / Number(r.total_trips) / 60).toFixed(1) : '0.0'; }\nvar kpi = { payload: 'Total: ' + (tot.s / 3600).toFixed(1) + ' h | Avg: ' +\n    (tot.trips ? (tot.s / tot.trips / 60).toFixed(1) : '0.0') + ' min | Member avg: ' + avgMin(by.member) +\n    ' min | Casual avg: ' + avgMin(by.casual) + ' min | Trips: ' + tot.trips };\nfunction series(r) { return keys.map(function(k) { return r ? Number(r[k]) : 0; }); }\nreturn [kpi, { payload: [{ series: ['Member', 'Casual'], data: [series(by.member), series(by.casual)],\n    labels: ['< 5m', '5-15m', '15-30m', '30-60m', '> 60m'] }] }];\n",
+    "func": "// Live mode: this query of the 1 s refresh is done\nif (msg.live) flow.set('inflight', Math.max(0, (flow.get('inflight') || 0) - 1));\nvar result = (function() {\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar tot = {trips: 0, s: 0}, by = {};\nvar keys = ['under_5m', 'm5_to_15m', 'm15_to_30m', 'm30_to_60m', 'over_60m'];\nrows.forEach(function(r) {\n    tot.trips += Number(r.total_trips); tot.s += Number(r.total_s);\n    by[r.member_casual] = r;\n});\nfunction avgMin(r) { return r && Number(r.total_trips) ? (Number(r.total_s) / Number(r.total_trips) / 60).toFixed(1) : '0.0'; }\nvar kpi = { payload: [\n    { label: 'Total duration', value: (tot.s / 3600).toFixed(1), unit: 'h' },\n    { label: 'Average', value: tot.trips ? (tot.s / tot.trips / 60).toFixed(1) : '0.0', unit: 'min' },\n    { label: 'Trips', value: tot.trips.toLocaleString('en-US'), unit: '' },\n    { label: 'Member average', value: avgMin(by.member), unit: 'min' },\n    { label: 'Casual average', value: avgMin(by.casual), unit: 'min' }\n] };\nfunction series(r) { return keys.map(function(k) { return r ? Number(r[k]) : 0; }); }\nreturn [kpi, { payload: [{ series: ['Member', 'Casual'], data: [series(by.member), series(by.casual)],\n    labels: ['< 5m', '5-15m', '15-30m', '30-60m', '> 60m'] }] }];\n})();\n// Live mode: skip widgets whose data did not change (no redraw every second)\nvar key = JSON.stringify(result);\nif (msg.live && context.get('last') === key) return null;\ncontext.set('last', key);\nreturn result;\n",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -574,16 +608,18 @@
   },
   {
     "id": "kpi_v3_duration",
-    "type": "ui_text",
+    "type": "ui_template",
     "z": "flow_s1_id",
     "group": "grp_duration",
     "name": "Duration Summary",
     "order": 1,
     "width": 6,
-    "height": 1,
-    "label": "",
-    "format": "{{msg.payload}}",
-    "layout": "col-center",
+    "height": 2,
+    "format": "<div class=\"iot iot-stats iot-box\">\n  <div class=\"iot-stat\" ng-repeat=\"s in msg.payload track by $index\" title=\"{{s.label}}\">\n    <div class=\"v\">{{s.value}}<small ng-if=\"s.unit\">{{s.unit}}</small></div><div class=\"l\">{{s.label}}</div>\n  </div>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
     "className": "",
     "x": 1150,
     "y": 200,
@@ -648,7 +684,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Time of Day",
-    "func": "// Windows from the specification\nvar names = ['Night', 'Morning', 'Afternoon', 'Evening'];\nvar member = [0, 0, 0, 0], casual = [0, 0, 0, 0];\n(Array.isArray(msg.payload) ? msg.payload : []).forEach(function(r) {\n    if (r.member_casual === 'casual') casual[r.slot] += Number(r.n); else member[r.slot] += Number(r.n);\n});\nvar total = member.concat(casual).reduce(function(a, b) { return a + b; }, 0) || 1;\nvar labels = names.map(function(n, i) { return n + ' (' + Math.round(100 * (member[i] + casual[i]) / total) + '%)'; });\nreturn { payload: [{ series: ['Member', 'Casual'], data: [member, casual], labels: labels }] };\n",
+    "func": "// Live mode: this query of the 1 s refresh is done\nif (msg.live) flow.set('inflight', Math.max(0, (flow.get('inflight') || 0) - 1));\nvar result = (function() {\n// Windows from the specification\nvar names = ['Night', 'Morning', 'Afternoon', 'Evening'];\nvar member = [0, 0, 0, 0], casual = [0, 0, 0, 0];\n(Array.isArray(msg.payload) ? msg.payload : []).forEach(function(r) {\n    if (r.member_casual === 'casual') casual[r.slot] += Number(r.n); else member[r.slot] += Number(r.n);\n});\nvar total = member.concat(casual).reduce(function(a, b) { return a + b; }, 0) || 1;\nvar labels = names.map(function(n, i) { return n + ' (' + Math.round(100 * (member[i] + casual[i]) / total) + '%)'; });\nreturn { payload: [{ series: ['Member', 'Casual'], data: [member, casual], labels: labels }] };\n})();\n// Live mode: skip widgets whose data did not change (no redraw every second)\nvar key = JSON.stringify(result);\nif (msg.live && context.get('last') === key) return null;\ncontext.set('last', key);\nreturn result;\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -671,7 +707,7 @@
     "group": "grp_tod",
     "order": 1,
     "width": 6,
-    "height": 6,
+    "height": 7,
     "label": "Night 00-06h, morning 06-12h, afternoon 12-18h, evening 18-24h",
     "chartType": "bar",
     "legend": "true",
@@ -719,7 +755,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Revenue",
-    "func": "var g = msg.granularity || 'daily';\nvar avg = (g === 'weekly' || g === 'hourofday');\nfunction label(b) {\n    if (g === 'weekly') return String(b).split('-')[1];\n    if (g === 'hourofday') return b + 'h';\n    return b;\n}\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar buckets = [], seen = {}, member = {}, casual = {}, totM = 0, totC = 0;\nrows.forEach(function(r) {\n    if (!seen[r.bucket]) { seen[r.bucket] = true; buckets.push(r.bucket); }\n    var usd = Number(r.usd || 0);\n    var v = Math.round((avg ? usd / Math.max(1, Number(r.days)) : usd) * 100) / 100;\n    if (r.member_casual === 'member') { member[r.bucket] = v; totM += usd; }\n    else { casual[r.bucket] = v; totC += usd; }\n});\nbuckets.sort();\nvar kpi = { payload: 'Total: $' + (totM + totC).toFixed(2) + ' | Member: $' + totM.toFixed(2) + ' | Casual: $' + totC.toFixed(2) };\nif (!buckets.length) return [kpi, { payload: [{ series: ['Member ($)', 'Casual ($)'], data: [[0], [0]], labels: ['No data'] }] }];\nreturn [kpi, { payload: [{ series: [avg ? 'Member ($/day)' : 'Member ($)', avg ? 'Casual ($/day)' : 'Casual ($)'],\n    data: [buckets.map(function(b) { return member[b] || 0; }), buckets.map(function(b) { return casual[b] || 0; })],\n    labels: buckets.map(label) }] }];\n",
+    "func": "// Live mode: this query of the 1 s refresh is done\nif (msg.live) flow.set('inflight', Math.max(0, (flow.get('inflight') || 0) - 1));\nvar result = (function() {\nvar g = msg.granularity || 'daily';\nvar avg = (g === 'weekly' || g === 'hourofday');\nfunction label(b) {\n    if (g === 'weekly') return String(b).split('-')[1];\n    if (g === 'hourofday') return b + 'h';\n    return b;\n}\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar buckets = [], seen = {}, member = {}, casual = {}, totM = 0, totC = 0;\nrows.forEach(function(r) {\n    if (!seen[r.bucket]) { seen[r.bucket] = true; buckets.push(r.bucket); }\n    var usd = Number(r.usd || 0);\n    var v = Math.round((avg ? usd / Math.max(1, Number(r.days)) : usd) * 100) / 100;\n    if (r.member_casual === 'member') { member[r.bucket] = v; totM += usd; }\n    else { casual[r.bucket] = v; totC += usd; }\n});\nbuckets.sort();\nvar kpi = { payload: [\n    { label: 'Total', value: '$' + (totM + totC).toFixed(2), unit: '' },\n    { label: 'Members', value: '$' + totM.toFixed(2), unit: '' },\n    { label: 'Casual users', value: '$' + totC.toFixed(2), unit: '' }\n] };\nif (!buckets.length) return [kpi, { payload: [{ series: ['Member ($)', 'Casual ($)'], data: [[0], [0]], labels: ['No data'] }] }];\nreturn [kpi, { payload: [{ series: [avg ? 'Member ($/day)' : 'Member ($)', avg ? 'Casual ($/day)' : 'Casual ($)'],\n    data: [buckets.map(function(b) { return member[b] || 0; }), buckets.map(function(b) { return casual[b] || 0; })],\n    labels: buckets.map(label) }] }];\n})();\n// Live mode: skip widgets whose data did not change (no redraw every second)\nvar key = JSON.stringify(result);\nif (msg.live && context.get('last') === key) return null;\ncontext.set('last', key);\nreturn result;\n",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -739,16 +775,18 @@
   },
   {
     "id": "kpi_v5_costs",
-    "type": "ui_text",
+    "type": "ui_template",
     "z": "flow_s1_id",
     "group": "grp_revenue",
     "name": "Revenue Summary",
     "order": 1,
     "width": 6,
-    "height": 1,
-    "label": "",
-    "format": "{{msg.payload}}",
-    "layout": "col-center",
+    "height": 2,
+    "format": "<div class=\"iot iot-stats iot-box\">\n  <div class=\"iot-stat\" ng-repeat=\"s in msg.payload track by $index\" title=\"{{s.label}}\">\n    <div class=\"v\">{{s.value}}<small ng-if=\"s.unit\">{{s.unit}}</small></div><div class=\"l\">{{s.label}}</div>\n  </div>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
     "className": "",
     "x": 1150,
     "y": 340,
@@ -812,7 +850,7 @@
     "type": "function",
     "z": "flow_s1_id",
     "name": "Format Top Stations",
-    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar EMPTY = 0.20, FULL = 0.10;   // thresholds for \"frequently empty / full\" (share of time)\nvar list = rows.map(function(r) {\n    var dep = Number(r.dep), arr = Number(r.arr);\n    return {\n        id: r.station_id, name: r.name, city: r.city, capacity: Number(r.capacity),\n        dep: dep, arr: arr, net: arr - dep,\n        casual: dep ? Math.round(100 * Number(r.dep_casual) / dep) : 0,\n        ebike: dep ? Math.round(100 * Number(r.dep_ebike) / dep) : 0,\n        empty: r.pct_empty == null ? null : Math.round(1000 * Number(r.pct_empty)) / 10,\n        full: r.pct_full == null ? null : Math.round(1000 * Number(r.pct_full)) / 10,\n        occ: r.avg_bikes == null ? null : Math.round(100 * Number(r.avg_bikes) / Math.max(1, Number(r.capacity)))\n    };\n});\nvar nEmpty = list.filter(function(s) { return s.empty !== null && s.empty >= EMPTY * 100; }).length;\nvar nFull = list.filter(function(s) { return s.full !== null && s.full >= FULL * 100; }).length;\nreturn { payload: { rows: list, emptyPct: EMPTY * 100, fullPct: FULL * 100, nEmpty: nEmpty, nFull: nFull } };\n",
+    "func": "// Live mode: this query of the 1 s refresh is done\nif (msg.live) flow.set('inflight', Math.max(0, (flow.get('inflight') || 0) - 1));\nvar result = (function() {\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar EMPTY = 0.20, FULL = 0.10;   // thresholds for \"frequently empty / full\" (share of time)\nvar list = rows.map(function(r) {\n    var dep = Number(r.dep), arr = Number(r.arr);\n    return {\n        id: r.station_id, name: r.name, city: r.city, capacity: Number(r.capacity),\n        dep: dep, arr: arr, net: arr - dep,\n        casual: dep ? Math.round(100 * Number(r.dep_casual) / dep) : 0,\n        ebike: dep ? Math.round(100 * Number(r.dep_ebike) / dep) : 0,\n        empty: r.pct_empty == null ? null : Math.round(1000 * Number(r.pct_empty)) / 10,\n        full: r.pct_full == null ? null : Math.round(1000 * Number(r.pct_full)) / 10,\n        occ: r.avg_bikes == null ? null : Math.round(100 * Number(r.avg_bikes) / Math.max(1, Number(r.capacity)))\n    };\n});\nvar nEmpty = list.filter(function(s) { return s.empty !== null && s.empty >= EMPTY * 100; }).length;\nvar nFull = list.filter(function(s) { return s.full !== null && s.full >= FULL * 100; }).length;\nreturn { payload: { rows: list, emptyPct: EMPTY * 100, fullPct: FULL * 100, nEmpty: nEmpty, nFull: nFull } };\n})();\n// Live mode: skip widgets whose data did not change (no redraw every second)\nvar key = JSON.stringify(result);\nif (msg.live && context.get('last') === key) return null;\ncontext.set('last', key);\nreturn result;\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -836,7 +874,7 @@
     "order": 1,
     "width": 24,
     "height": 10,
-    "format": "<style>\n.su-table { width:100%; border-collapse:collapse; font-size:12px; color:#ddd; }\n.su-table th { color:#aaa; text-align:right; padding:5px 6px; cursor:pointer; position:sticky; top:0; background:#1e272c; white-space:nowrap; }\n.su-table th:nth-child(1), .su-table td:nth-child(1) { text-align:left; }\n.su-table td { padding:4px 6px; text-align:right; border-bottom:1px solid #2a2a2a; }\n.su-bad { color:#ff6b6b; font-weight:600; } .su-warn { color:#f5a623; font-weight:600; }\n</style>\n<div style=\"font-size:12px; margin-bottom:6px;\" ng-if=\"msg.payload.rows\">\n  <span class=\"su-bad\">{{msg.payload.nEmpty}} stations empty &ge; {{msg.payload.emptyPct}}% of the time</span> &nbsp;|&nbsp;\n  <span class=\"su-warn\">{{msg.payload.nFull}} stations full &ge; {{msg.payload.fullPct}}% of the time</span>\n  &nbsp;|&nbsp; click a column to sort\n</div>\n<div style=\"max-height:470px; overflow:auto;\" ng-init=\"key='dep'; rev=true\">\n<table class=\"su-table\">\n  <tr>\n    <th ng-click=\"key='name'; rev=!rev\">Station</th>\n    <th ng-click=\"key='dep'; rev=!rev\">Departures</th>\n    <th ng-click=\"key='arr'; rev=!rev\">Arrivals</th>\n    <th ng-click=\"key='net'; rev=!rev\">Net flow</th>\n    <th ng-click=\"key='casual'; rev=!rev\">Casual %</th>\n    <th ng-click=\"key='ebike'; rev=!rev\">E-bike %</th>\n    <th ng-click=\"key='occ'; rev=!rev\">Avg occupancy %</th>\n    <th ng-click=\"key='empty'; rev=!rev\">Time empty %</th>\n    <th ng-click=\"key='full'; rev=!rev\">Time full %</th>\n  </tr>\n  <tr ng-repeat=\"s in msg.payload.rows | orderBy:key:rev\">\n    <td>{{s.name}} <span style=\"color:#777;\">({{s.capacity}} docks)</span></td>\n    <td>{{s.dep}}</td><td>{{s.arr}}</td>\n    <td ng-style=\"{color: s.net > 0 ? '#5dade2' : (s.net < 0 ? '#f5b041' : '#ddd')}\">{{s.net > 0 ? '+' : ''}}{{s.net}}</td>\n    <td>{{s.casual}}</td><td>{{s.ebike}}</td><td>{{s.occ}}</td>\n    <td ng-class=\"{'su-bad': s.empty >= msg.payload.emptyPct}\">{{s.empty}}</td>\n    <td ng-class=\"{'su-warn': s.full >= msg.payload.fullPct}\">{{s.full}}</td>\n  </tr>\n</table>\n</div>",
+    "format": "<style>\n.su-table { width:100%; border-collapse:collapse; font-size:12px; color:#ddd; }\n.su-table th { color:#aaa; text-align:right; padding:5px 6px; cursor:pointer; position:sticky; top:0; background:#1e272c; white-space:nowrap; user-select:none; }\n.su-table th.on { color:#fff; }\n.su-table th:nth-child(1), .su-table td:nth-child(1) { text-align:left; }\n.su-table td { padding:4px 6px; text-align:right; border-bottom:1px solid #2a2a2a; }\n.su-table tr:hover td { background:rgba(255,255,255,.04); }\n.su-bad { color:#ff6b6b; font-weight:600; } .su-warn { color:#f5a623; font-weight:600; }\n</style>\n<div class=\"iot iot-box\">\n<div class=\"iot-row\" style=\"margin-bottom:6px;\">\n  <input type=\"search\" class=\"iot-input\" placeholder=\"Search station\" ng-model=\"ui.q\" style=\"width:180px;\">\n  <select class=\"iot-input\" ng-model=\"ui.city\">\n    <option value=\"\">All cities</option><option value=\"Jersey City\">Jersey City</option><option value=\"Hoboken\">Hoboken</option>\n  </select>\n  <span ng-if=\"msg.payload.rows\">\n    <span class=\"su-bad\">{{msg.payload.nEmpty}} stations empty &ge; {{msg.payload.emptyPct}}% of the time</span> &nbsp;|&nbsp;\n    <span class=\"su-warn\">{{msg.payload.nFull}} stations full &ge; {{msg.payload.fullPct}}% of the time</span>\n  </span>\n  <span class=\"iot-muted\">&middot; showing {{rows.length}} of {{(msg.payload.rows || []).length}}<span class=\"iot-opt\"> &middot; click a column to sort, hover it for its meaning</span></span>\n  <button class=\"iot-chip\" style=\"margin-left:auto;\" ng-click=\"exportCsv()\" ng-disabled=\"!rows.length\" title=\"Download the rows shown as a CSV file\"><i class=\"fa fa-download\"></i> Export CSV</button>\n</div>\n<div style=\"max-height:430px; overflow:auto;\">\n<table class=\"su-table\">\n  <tr><th ng-repeat=\"c in cols\" ng-click=\"sortBy(c.key)\" ng-class=\"{on: ui.key === c.key}\" title=\"{{c.help}}\">{{c.label}}\n      <i class=\"fa {{ui.key === c.key ? (ui.rev ? 'fa-caret-down' : 'fa-caret-up') : 'fa-sort'}}\" ng-style=\"{opacity: ui.key === c.key ? 1 : 0.3}\"></i></th></tr>\n  <tr ng-repeat=\"s in rows track by s.id\">\n    <td>{{s.name}} <span style=\"color:#777;\">({{s.capacity}} docks)</span></td>\n    <td>{{s.dep}}</td><td>{{s.arr}}</td>\n    <td ng-style=\"{color: s.net > 0 ? '#5dade2' : (s.net < 0 ? '#f5b041' : '#ddd')}\">{{s.net > 0 ? '+' : ''}}{{s.net}}</td>\n    <td>{{s.casual}}</td><td>{{s.ebike}}</td><td>{{s.occ}}</td>\n    <td ng-class=\"{'su-bad': s.empty >= msg.payload.emptyPct}\">{{s.empty}}</td>\n    <td ng-class=\"{'su-warn': s.full >= msg.payload.fullPct}\">{{s.full}}</td>\n  </tr>\n</table>\n<div class=\"iot-empty\" ng-if=\"msg.payload.rows && !rows.length\">No station matches the search.</div>\n</div>\n</div>\n<script>\n(function (scope) {\n  scope.ui = scope.ui || { q: '', city: '', key: 'dep', rev: true };\n  scope.cols = [\n    { key: 'name', label: 'Station', help: 'Station name and number of docks' },\n    { key: 'dep', label: 'Departures', help: 'Trips started at the station in the period' },\n    { key: 'arr', label: 'Arrivals', help: 'Trips ended at the station in the period' },\n    { key: 'net', label: 'Net flow', help: 'Arrivals minus departures: positive (blue) = the station fills up, negative (orange) = it empties' },\n    { key: 'casual', label: 'Casual %', help: 'Share of departures by casual users' },\n    { key: 'ebike', label: 'E-bike %', help: 'Share of departures on electric bikes' },\n    { key: 'occ', label: 'Avg occupancy %', help: 'Time-weighted average of bikes / docks' },\n    { key: 'empty', label: 'Time empty %', help: 'Share of time with no bikes (red from 20 %)' },\n    { key: 'full', label: 'Time full %', help: 'Share of time with no free docks (orange from 10 %)' }\n  ];\n  function recompute() {\n    var all = (scope.msg && scope.msg.payload && scope.msg.payload.rows) || [];\n    var q = String(scope.ui.q || '').toLowerCase(), k = scope.ui.key, dir = scope.ui.rev ? -1 : 1;\n    scope.rows = all.filter(function (s) {\n      return (!scope.ui.city || s.city === scope.ui.city) &&\n        (!q || String(s.name).toLowerCase().indexOf(q) >= 0 || String(s.id).toLowerCase().indexOf(q) >= 0);\n    }).sort(function (a, b) {\n      var x = a[k], y = b[k];\n      if (x == null || y == null) return (x == null) - (y == null);   // missing values last\n      return (typeof x === 'string' ? x.localeCompare(y) : x - y) * dir;\n    });\n  }\n  scope.sortBy = function (key) {\n    if (scope.ui.key === key) scope.ui.rev = !scope.ui.rev;\n    else { scope.ui.key = key; scope.ui.rev = key !== 'name'; }   // numbers: highest first; names: A to Z\n    recompute();\n  };\n  scope.exportCsv = function () {\n    var head = ['station_id', 'station', 'city', 'docks', 'departures', 'arrivals', 'net_flow', 'casual_pct',\n                'ebike_pct', 'avg_occupancy_pct', 'time_empty_pct', 'time_full_pct'];\n    function v(x) { return x == null ? '' : x; }\n    var lines = [head.join(',')].concat(scope.rows.map(function (s) {\n      return [s.id, '\"' + String(s.name).replace(/\"/g, '\"\"') + '\"', s.city, s.capacity, s.dep, s.arr, s.net,\n              s.casual, s.ebike, v(s.occ), v(s.empty), v(s.full)].join(',');\n    }));\n    var a = document.createElement('a');\n    a.href = URL.createObjectURL(new Blob([lines.join('\\n') + '\\n'], { type: 'text/csv' }));\n    a.download = 'station-utilisation.csv';\n    document.body.appendChild(a); a.click(); document.body.removeChild(a);\n  };\n  scope.$watch('msg', recompute);\n  scope.$watchGroup(['ui.q', 'ui.city'], recompute);\n})(scope);\n</script>",
     "storeOutMessages": true,
     "fwdInMessages": false,
     "resendOnRefresh": true,
@@ -866,7 +904,8 @@
     "wires": [
       [
         "fn_parse_kpis",
-        "fn_live_view"
+        "fn_live_view",
+        "link_out_live_sys"
       ]
     ]
   },
@@ -1059,7 +1098,7 @@
     "z": "flow_clusters_id",
     "group": "grp_map_main",
     "name": "Map Embed",
-    "order": 1,
+    "order": 2,
     "width": 14,
     "height": 12,
     "format": "<div style=\"width:100%; height:620px; border-radius:4px; overflow:hidden; border:1px solid #333;\">\n  <iframe src=\"/worldmap\" style=\"width:100%; height:100%; border:none;\"></iframe>\n</div>",
@@ -1177,7 +1216,7 @@
         "worldmap_node_id"
       ]
     ],
-    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar clusters = {};\nrows.forEach(function(r) { clusters[r.station_id] = { cluster: r.cluster, k: r.k, trained_at: r.trained_at }; });\nvar before = JSON.stringify(flow.get('clusters') || {});\nflow.set('clusters', clusters);\nif (JSON.stringify(clusters) === before) return null;   // nothing new since the last check\nvar stations = flow.get('stations') || {};\nvar marker = global.get('stationMarker');\nreturn [Object.keys(stations).map(function(id) { return { payload: marker(stations[id], clusters) }; })];"
+    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar clusters = {};\nrows.forEach(function(r) { clusters[r.station_id] = { cluster: r.cluster, k: r.k, trained_at: r.trained_at }; });\nvar before = JSON.stringify(flow.get('clusters') || {});\nflow.set('clusters', clusters);\nglobal.set('clusters', clusters);   // station panel on Live Operations\nif (JSON.stringify(clusters) === before) return null;   // nothing new since the last check\nvar stations = flow.get('stations') || {};\nvar marker = global.get('stationMarker');\nreturn [Object.keys(stations).map(function(id) { return { payload: marker(stations[id], clusters) }; })];"
   },
   {
     "id": "fn_marker_helper",
@@ -1188,7 +1227,7 @@
     "x": 180,
     "y": 240,
     "wires": [],
-    "initialize": "// Shared by Station Marker and Recolour Markers. Cluster 0 = least used (ml/app/model.py).\nvar COLOURS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];\nglobal.set('stationMarker', function(s, clusters) {\n    var c = clusters[s.station_id];\n    var flagged = s.quality_flag && s.quality_flag !== 'OK';\n    return {\n        name: s.name || s.station_id,\n        lat: s.lat,\n        lon: s.lon,\n        icon: 'fa-bicycle',\n        iconColor: flagged ? '#000000' : (c ? COLOURS[c.cluster % COLOURS.length] : '#888888'),\n        layer: c ? 'Cluster ' + c.cluster : 'No cluster yet',\n        station_id: s.station_id,\n        bikes: s.num_bikes_available + ' (' + s.num_ebikes_available + ' e-bikes)',\n        docks: s.num_docks_available + ' of ' + s.capacity,\n        cluster: c ? c.cluster + ' of ' + c.k + ' (0 = least used)' : 'none yet',\n        quality: s.quality_flag,\n        updated: s.ts\n    };\n});",
+    "initialize": "// Shared by Station Marker and Recolour Markers. Profile 0 = least used (ml/app/model.py).\nvar COLOURS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];\nglobal.set('stationMarker', function(s, clusters) {\n    var c = clusters[s.station_id];\n    var flagged = s.quality_flag && s.quality_flag !== 'OK';\n    var info = c ? (global.get('profileInfo') || {})[c.cluster] : null;\n    var now = s.num_bikes_available === 0 ? 'empty' : (s.num_docks_available === 0 ? 'full' : 'bikes and docks available');\n    return {\n        name: s.name || s.station_id,\n        lat: s.lat,\n        lon: s.lon,\n        icon: 'fa-bicycle',\n        iconColor: flagged ? '#000000' : (c ? COLOURS[c.cluster % COLOURS.length] : '#888888'),\n        layer: c ? 'Profile ' + c.cluster : 'No profile yet',\n        station_id: s.station_id,\n        profile: c ? c.cluster + ' of ' + c.k + (info && info.tags ? ': ' + info.tags : '') + ' (0 = least used)' : 'none yet',\n        bikes: s.num_bikes_available + ' (' + s.num_ebikes_available + ' e-bikes)',\n        docks: s.num_docks_available + ' of ' + s.capacity,\n        now: now,\n        quality: s.quality_flag,\n        updated: s.ts\n    };\n});",
     "func": "return null;"
   },
   {
@@ -1230,7 +1269,7 @@
     "type": "ui_group",
     "name": "Last 24 h of event time (updates every 10 s)",
     "tab": "tab_live",
-    "order": 2,
+    "order": 3,
     "disp": true,
     "width": 12,
     "collapse": false
@@ -1238,19 +1277,19 @@
   {
     "id": "grp_live_alerts",
     "type": "ui_group",
-    "name": "Alerts",
+    "name": "Active alarms",
     "tab": "tab_live",
-    "order": 3,
+    "order": 4,
     "disp": true,
-    "width": 24,
+    "width": 12,
     "collapse": false
   },
   {
     "id": "grp_live_occ",
     "type": "ui_group",
-    "name": "Station occupancy (live)",
+    "name": "Station status (live)",
     "tab": "tab_live",
-    "order": 4,
+    "order": 6,
     "disp": true,
     "width": 24,
     "collapse": false
@@ -1500,7 +1539,8 @@
     "y": 520,
     "wires": [
       [
-        "fn_live_store"
+        "fn_live_store",
+        "fn_status_marker"
       ]
     ]
   },
@@ -1525,8 +1565,8 @@
     "type": "function",
     "z": "flow_s2_id",
     "name": "Build occupancy + alerts",
-    "func": "// Runs on every live_summary (2 s). Anomalies, in event time:\n//  - empty / full for more than LONG_H hours (rebalancing needed)\n//  - high demand: most departures in the last 3 h\n//  - underused: no departure in the last 24 h\nvar LONG_H = 1;\nvar now = msg.payload && msg.payload.last_event_ts ? new Date(msg.payload.last_event_ts + 'Z') : null;\nvar st = flow.get('stations') || {};\nvar list = Object.keys(st).map(function(id) {\n    var s = st[id];\n    var since = now && s.ts ? (now - new Date(String(s.ts).replace(' ', 'T') + 'Z')) / 3600000 : 0;\n    var state = s.num_bikes_available === 0 ? 'empty' : (s.num_docks_available === 0 ? 'full' : 'ok');\n    return { id: id, name: s.name, bikes: s.num_bikes_available, ebikes: s.num_ebikes_available,\n        docks: s.num_docks_available, capacity: s.capacity, state: state,\n        occ: Math.round(100 * s.num_bikes_available / Math.max(1, s.capacity)),\n        hours: Math.round(Math.max(0, since) * 10) / 10, flag: s.quality_flag };\n});\nlist.sort(function(a, b) { return a.occ - b.occ; });\nvar demand = flow.get('demand') || [];\nvar high = demand.filter(function(d) { return Number(d.dep3h) > 0; })\n    .sort(function(a, b) { return b.dep3h - a.dep3h; }).slice(0, 5);\nvar idle = demand.filter(function(d) { return Number(d.dep24h) === 0; });\nvar alerts = {\n    emptyLong: list.filter(function(s) { return s.state === 'empty' && s.hours >= LONG_H; }).sort(function(a, b) { return b.hours - a.hours; }),\n    fullLong: list.filter(function(s) { return s.state === 'full' && s.hours >= LONG_H; }).sort(function(a, b) { return b.hours - a.hours; }),\n    high: high, idle: idle, longH: LONG_H\n};\nreturn [{ payload: list }, { payload: alerts }];\n",
-    "outputs": 2,
+    "func": "// Runs on every live_summary (2 s). Anomalies, in event time:\n//  - empty / full for more than LONG_H hours (rebalancing needed)\n//  - high demand: most departures in the last 3 h\n//  - underused: no departure in the last 24 h\n//  - out of service: the station reports it is not installed, not renting or not returning\n// Outputs: station tiles and panel, alarms, alarm counts (status bar on every page, via System Health).\nvar LONG_H = 1;\nvar now = msg.payload && msg.payload.last_event_ts ? new Date(msg.payload.last_event_ts + 'Z') : null;\nvar st = flow.get('stations') || {};\nvar demand = flow.get('demand') || [];\nvar dep = {};\ndemand.forEach(function(d) { dep[d.station_id] = d; });\n// Latest ML results, shared by the Map flow\nvar clusters = global.get('clusters') || {};\nvar profiles = global.get('profileInfo') || {};\nvar anomalies = global.get('anomalies') || {};\nfunction on(v) { return v == null ? true : Boolean(Number(v)); }\nvar list = Object.keys(st).map(function(id) {\n    var s = st[id];\n    var since = now && s.ts ? (now - new Date(String(s.ts).replace(' ', 'T') + 'Z')) / 3600000 : 0;\n    var state = s.num_bikes_available === 0 ? 'empty' : (s.num_docks_available === 0 ? 'full' : 'ok');\n    var installed = on(s.is_installed), renting = on(s.is_renting), returning = on(s.is_returning);\n    var c = clusters[id], p = c ? profiles[c.cluster] : null, d = dep[id];\n    return { id: id, name: s.name, bikes: s.num_bikes_available, ebikes: s.num_ebikes_available,\n        docks: s.num_docks_available, capacity: s.capacity, state: state,\n        occ: Math.round(100 * s.num_bikes_available / Math.max(1, s.capacity)),\n        hours: Math.round(Math.max(0, since) * 10) / 10, flag: s.quality_flag,\n        // details for the station panel\n        classic: s.num_bikes_available - s.num_ebikes_available,\n        bikesDisabled: s.num_bikes_disabled, docksDisabled: s.num_docks_disabled,\n        installed: installed, renting: renting, returning: returning, oos: !(installed && renting && returning),\n        ts: String(s.ts || '').replace('T', ' '),\n        dep3h: d ? Number(d.dep3h) : null, dep24h: d ? Number(d.dep24h) : null,\n        profile: c ? { cluster: c.cluster, tags: p ? p.tags : '', colour: p ? p.colour : null } : null,\n        anomaly: Boolean(anomalies[id]) };\n});\nlist.sort(function(a, b) { return a.occ - b.occ; });\nvar high = demand.filter(function(d) { return Number(d.dep3h) > 0; })\n    .sort(function(a, b) { return b.dep3h - a.dep3h; }).slice(0, 5);\nvar idle = demand.filter(function(d) { return Number(d.dep24h) === 0; });\nvar alerts = {\n    emptyLong: list.filter(function(s) { return s.state === 'empty' && s.hours >= LONG_H; }).sort(function(a, b) { return b.hours - a.hours; }),\n    fullLong: list.filter(function(s) { return s.state === 'full' && s.hours >= LONG_H; }).sort(function(a, b) { return b.hours - a.hours; }),\n    high: high, idle: idle, longH: LONG_H,\n    oos: list.filter(function(s) { return s.oos; }).sort(function(a, b) { return b.hours - a.hours; })\n};\nvar counts = { critical: alerts.emptyLong.length + alerts.oos.length, warning: alerts.fullLong.length,\n    info: alerts.high.length + alerts.idle.length };\nreturn [{ payload: list }, { payload: alerts }, { topic: 'alarms', payload: counts }];\n",
+    "outputs": 3,
     "timeout": 0,
     "noerr": 0,
     "initialize": "",
@@ -1540,6 +1580,9 @@
       ],
       [
         "tpl_live_alerts"
+      ],
+      [
+        "link_out_live_sys"
       ]
     ]
   },
@@ -1551,8 +1594,8 @@
     "name": "Occupancy tiles",
     "order": 1,
     "width": 24,
-    "height": 7,
-    "format": "<style>\n.oc-grid { display:flex; flex-wrap:wrap; gap:4px; }\n.oc-tile { width:118px; padding:4px 6px; border-radius:3px; font-size:11px; line-height:1.3; background:#2c3e50; }\n.oc-tile b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }\n.oc-empty { background:#922b21; } .oc-full { background:#9c640c; }\n.oc-bar { height:4px; background:#555; margin-top:2px; } .oc-bar div { height:4px; background:#5dade2; }\n</style>\n<div style=\"font-size:12px; margin-bottom:6px; color:#aaa;\">\n  Sorted by occupancy (bikes / docks). <span style=\"color:#ec7063;\">Red = empty</span>,\n  <span style=\"color:#f5b041;\">orange = full</span>. Updated every 2 s.\n</div>\n<div class=\"oc-grid\">\n  <div ng-repeat=\"s in msg.payload track by s.id\" class=\"oc-tile\" ng-class=\"{'oc-empty': s.state=='empty', 'oc-full': s.state=='full'}\"\n       title=\"{{s.name}}: {{s.bikes}} bikes ({{s.ebikes}} e-bikes), {{s.docks}} free docks of {{s.capacity}}; state for {{s.hours}} h\">\n    <b>{{s.name}}</b>\n    {{s.bikes}} bikes &middot; {{s.docks}} docks\n    <div class=\"oc-bar\"><div ng-style=\"{width: s.occ + '%'}\"></div></div>\n  </div>\n</div>",
+    "height": 9,
+    "format": "<style>\n.oc-grid { display:flex; flex-wrap:wrap; gap:4px; align-content:flex-start; }\n.oc-tile { width:118px; padding:4px 6px; border-radius:3px; font-size:11px; line-height:1.3; background:#2c3e50;\n           cursor:pointer; border:1px solid transparent; position:relative; box-sizing:border-box; }\n.oc-tile:hover { border-color:#85929e; }\n.oc-tile.sel { border-color:#fff; box-shadow:0 0 0 1px #fff; }\n.oc-tile b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:10px; }\n.oc-empty { background:#922b21; } .oc-full { background:#9c640c; }\n.oc-oos { background:repeating-linear-gradient(135deg, #3d4a52, #3d4a52 6px, #2b353b 6px, #2b353b 12px); }\n.oc-bar { height:4px; background:#555; margin-top:2px; } .oc-bar div { height:4px; background:#5dade2; }\n.oc-flag { position:absolute; top:4px; right:5px; font-size:10px; }\n.oc-detail { width:300px; flex:none; background:#263238; border-radius:4px; padding:8px 10px; max-height:404px; overflow:auto; box-sizing:border-box; }\n.oc-kv { width:100%; border-collapse:collapse; margin-top:6px; }\n.oc-kv td { padding:3px 0; border-bottom:1px solid #33414a; font-size:12px; }\n.oc-kv td:first-child { color:#9aa7b0; } .oc-kv td:last-child { text-align:right; }\n</style>\n<div class=\"iot iot-box\">\n  <div class=\"iot-row\" style=\"margin-bottom:6px;\">\n    <input type=\"search\" class=\"iot-input\" placeholder=\"Search name or ID\" ng-model=\"ui.q\" style=\"width:180px;\">\n    <button class=\"iot-chip\" ng-repeat=\"f in filters track by f.key\" ng-class=\"{on: ui.filter === f.key}\" ng-click=\"ui.filter = f.key\" title=\"{{f.help}}\">\n      <span class=\"iot-dot {{f.cls}}\" ng-if=\"f.cls\"></span>{{f.label}} <b>{{counts[f.key] || 0}}</b></button>\n    <span class=\"iot-muted\">Sort</span>\n    <select class=\"iot-input\" ng-model=\"ui.sort\">\n      <option value=\"occ\">Occupancy, lowest first</option>\n      <option value=\"name\">Name</option>\n      <option value=\"hours\">Longest in current state</option>\n      <option value=\"dep3h\">Departures in the last 3 h</option>\n    </select>\n    <span class=\"iot-muted iot-opt\" style=\"margin-left:auto;\">Occupancy = bikes / docks. Red = empty, orange = full, striped = out of service. Updated every 2 s.</span>\n  </div>\n  <div class=\"oc-split\" style=\"display:flex; gap:10px; align-items:flex-start;\">\n    <div style=\"flex:1; min-width:0; max-height:404px; overflow:auto;\">\n      <div class=\"oc-grid\">\n        <div ng-repeat=\"s in rows track by s.id\" class=\"oc-tile\" ng-click=\"select(s.id)\"\n             ng-class=\"{'oc-empty': s.state == 'empty' && !s.oos, 'oc-full': s.state == 'full' && !s.oos, 'oc-oos': s.oos, 'sel': s.id === ui.sel}\"\n             title=\"{{s.name}}: {{s.bikes}} bikes ({{s.ebikes}} e-bikes), {{s.docks}} free docks of {{s.capacity}}; state for {{s.hours}} h\">\n          <b>{{s.name}}</b>\n          {{s.bikes}} bikes &middot; {{s.docks}} docks\n          <div class=\"oc-bar\"><div ng-style=\"{width: s.occ + '%'}\"></div></div>\n          <i class=\"fa fa-flag oc-flag\" ng-if=\"s.flag && s.flag !== 'OK'\" title=\"Data flagged: {{s.flag}}\"></i>\n        </div>\n      </div>\n      <div class=\"iot-empty\" ng-if=\"!rows.length\">{{list.length ? 'No station matches the search or filter.' : 'Waiting for station updates...'}}</div>\n    </div>\n    <div class=\"oc-detail\" id=\"oc-detail-{{$id}}\">\n      <div ng-if=\"!sel\" class=\"iot-muted\" style=\"padding:24px 4px; text-align:center; line-height:20px;\">\n        <i class=\"fa fa-hand-pointer-o\" style=\"font-size:22px;\"></i><br>Select a station tile or an alarm<br>to see the station's telemetry.\n      </div>\n      <div ng-if=\"sel\">\n        <div class=\"iot-row\" style=\"justify-content:space-between; flex-wrap:nowrap;\">\n          <b style=\"font-size:14px;\">{{sel.name}}</b>\n          <i class=\"fa fa-times\" style=\"cursor:pointer; padding:2px;\" ng-click=\"select(null)\" title=\"Close\"></i>\n        </div>\n        <div class=\"iot-muted\">{{sel.id}} &middot; {{sel.capacity}} docks</div>\n        <div class=\"iot-row\" style=\"margin:6px 0; gap:4px;\">\n          <span class=\"iot-pill\"><span class=\"iot-dot {{stateCls(sel)}}\"></span>{{stateText(sel)}}</span>\n          <span class=\"iot-pill\" ng-if=\"sel.flag && sel.flag !== 'OK'\" title=\"Data-quality flag of the last status message\"><i class=\"fa fa-flag\"></i>{{sel.flag}}</span>\n          <span class=\"iot-pill\" ng-if=\"sel.anomaly\" title=\"Flagged as anomalous by the Isolation Forest in the latest training\"><i class=\"fa fa-exclamation\" style=\"color:#f5b041;\"></i>Anomalous station</span>\n        </div>\n        <div class=\"iot-stats\">\n          <div class=\"iot-stat\"><div class=\"v\">{{sel.bikes}}</div><div class=\"l\">Bikes</div></div>\n          <div class=\"iot-stat\"><div class=\"v\">{{sel.docks}}</div><div class=\"l\">Free docks</div></div>\n          <div class=\"iot-stat\"><div class=\"v\">{{sel.occ}}<small>%</small></div><div class=\"l\">Occupancy</div></div>\n        </div>\n        <table class=\"oc-kv\">\n          <tr><td>Classic / e-bikes</td><td>{{sel.classic}} / {{sel.ebikes}}</td></tr>\n          <tr><td>Disabled bikes / docks</td><td>{{sel.bikesDisabled}} / {{sel.docksDisabled}}</td></tr>\n          <tr><td>Installed</td><td><i class=\"fa {{sel.installed ? 'fa-check' : 'fa-times'}}\" ng-style=\"{color: sel.installed ? '#2ecc71' : '#ff6b5e'}\"></i></td></tr>\n          <tr><td>Renting / returning</td><td>\n            <i class=\"fa {{sel.renting ? 'fa-check' : 'fa-times'}}\" ng-style=\"{color: sel.renting ? '#2ecc71' : '#ff6b5e'}\"></i> /\n            <i class=\"fa {{sel.returning ? 'fa-check' : 'fa-times'}}\" ng-style=\"{color: sel.returning ? '#2ecc71' : '#ff6b5e'}\"></i></td></tr>\n          <tr><td>In this state for</td><td>{{sel.hours}} h</td></tr>\n          <tr><td>Departures, last 3 h / 24 h</td><td>{{sel.dep3h === null ? '-' : sel.dep3h}} / {{sel.dep24h === null ? '-' : sel.dep24h}}</td></tr>\n          <tr><td>Profile (ML)</td><td>\n            <span ng-if=\"sel.profile\"><span class=\"iot-swatch\" ng-style=\"{background: sel.profile.colour || '#888'}\"></span> {{sel.profile.cluster}}<span class=\"iot-muted\" ng-if=\"sel.profile.tags\">: {{sel.profile.tags}}</span></span>\n            <span class=\"iot-muted\" ng-if=\"!sel.profile\">none yet</span></td></tr>\n          <tr><td>Last update (event time)</td><td>{{sel.ts}}</td></tr>\n        </table>\n      </div>\n    </div>\n  </div>\n</div>\n<script>\n(function (scope) {\n  scope.ui = scope.ui || { q: '', filter: 'all', sort: 'occ', sel: null };\n  scope.filters = [\n    { key: 'all', label: 'All' },\n    { key: 'empty', label: 'Empty', cls: 'crit', help: 'No bikes available' },\n    { key: 'full', label: 'Full', cls: 'warn', help: 'No free docks' },\n    { key: 'normal', label: 'Normal', cls: 'ok', help: 'Bikes and free docks available' },\n    { key: 'oos', label: 'Out of service', cls: 'off', help: 'Not installed, not renting or not returning' },\n    { key: 'flagged', label: 'Data flagged', cls: 'flag', help: 'The last status message has a data-quality flag' }\n  ];\n  function match(s, f) {\n    if (f === 'empty') return s.state === 'empty';\n    if (f === 'full') return s.state === 'full';\n    if (f === 'normal') return s.state === 'ok' && !s.oos;\n    if (f === 'oos') return !!s.oos;\n    if (f === 'flagged') return !!(s.flag && s.flag !== 'OK');\n    return true;\n  }\n  var SORT = {\n    occ: function (a, b) { return a.occ - b.occ; },\n    name: function (a, b) { return String(a.name).localeCompare(String(b.name)); },\n    hours: function (a, b) { return b.hours - a.hours; },\n    dep3h: function (a, b) { return (b.dep3h || 0) - (a.dep3h || 0); }\n  };\n  function recompute() {\n    var list = (scope.msg && Array.isArray(scope.msg.payload)) ? scope.msg.payload : [];\n    var q = String(scope.ui.q || '').toLowerCase();\n    scope.list = list;\n    scope.counts = {};\n    scope.filters.forEach(function (f) { scope.counts[f.key] = list.filter(function (s) { return match(s, f.key); }).length; });\n    scope.rows = list.filter(function (s) {\n      return match(s, scope.ui.filter) &&\n        (!q || String(s.name).toLowerCase().indexOf(q) >= 0 || String(s.id).toLowerCase().indexOf(q) >= 0);\n    }).sort(SORT[scope.ui.sort] || SORT.occ);\n    scope.sel = null;\n    for (var i = 0; i < list.length; i++) { if (list[i].id === scope.ui.sel) scope.sel = list[i]; }\n  }\n  scope.stateText = function (s) { return s.oos ? 'Out of service' : (s.state === 'empty' ? 'Empty' : (s.state === 'full' ? 'Full' : 'Normal')); };\n  scope.stateCls = function (s) { return s.oos ? 'off' : (s.state === 'empty' ? 'crit' : (s.state === 'full' ? 'warn' : 'ok')); };\n  scope.select = function (id) { scope.ui.sel = id; recompute(); };\n  scope.$watch('msg', recompute);\n  scope.$watchGroup(['ui.q', 'ui.filter', 'ui.sort'], recompute);\n  // A click on an alarm (Active alarms widget) selects the station here\n  function onSelect(e) {\n    scope.$evalAsync(function () { scope.ui.sel = e.detail; scope.ui.filter = 'all'; scope.ui.q = ''; recompute(); });\n    setTimeout(function () {\n      var el = document.getElementById('oc-detail-' + scope.$id);\n      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });\n    }, 80);\n  }\n  window.addEventListener('bikes:select-station', onSelect);\n  scope.$on('$destroy', function () { window.removeEventListener('bikes:select-station', onSelect); });\n})(scope);\n</script>",
     "storeOutMessages": false,
     "fwdInMessages": false,
     "resendOnRefresh": true,
@@ -1571,9 +1614,9 @@
     "group": "grp_live_alerts",
     "name": "Alerts",
     "order": 1,
-    "width": 24,
-    "height": 4,
-    "format": "<style>\n.al-col { flex:1; min-width:180px; font-size:12px; }\n.al-col h4 { margin:0 0 4px 0; font-size:13px; }\n.al-col li { margin:1px 0; }\n</style>\n<div style=\"display:flex; gap:16px; flex-wrap:wrap;\">\n  <div class=\"al-col\"><h4 style=\"color:#ec7063;\">Empty &gt; {{msg.payload.longH}} h ({{msg.payload.emptyLong.length}})</h4>\n    <ul style=\"padding-left:16px; margin:0;\"><li ng-repeat=\"s in msg.payload.emptyLong | limitTo:8\">{{s.name}} &mdash; {{s.hours}} h</li></ul>\n    <span ng-if=\"!msg.payload.emptyLong.length\" style=\"color:#777;\">none</span></div>\n  <div class=\"al-col\"><h4 style=\"color:#f5b041;\">Full &gt; {{msg.payload.longH}} h ({{msg.payload.fullLong.length}})</h4>\n    <ul style=\"padding-left:16px; margin:0;\"><li ng-repeat=\"s in msg.payload.fullLong | limitTo:8\">{{s.name}} &mdash; {{s.hours}} h</li></ul>\n    <span ng-if=\"!msg.payload.fullLong.length\" style=\"color:#777;\">none</span></div>\n  <div class=\"al-col\"><h4 style=\"color:#5dade2;\">High demand (last 3 h)</h4>\n    <ul style=\"padding-left:16px; margin:0;\"><li ng-repeat=\"s in msg.payload.high\">{{s.name}} &mdash; {{s.dep3h}} departures</li></ul>\n    <span ng-if=\"!msg.payload.high.length\" style=\"color:#777;\">none</span></div>\n  <div class=\"al-col\"><h4 style=\"color:#aab7b8;\">Underused: no departure in 24 h ({{msg.payload.idle.length}})</h4>\n    <ul style=\"padding-left:16px; margin:0;\"><li ng-repeat=\"s in msg.payload.idle | limitTo:8\">{{s.name}}</li></ul>\n    <span ng-if=\"!msg.payload.idle.length\" style=\"color:#777;\">none</span></div>\n</div>",
+    "width": 12,
+    "height": 9,
+    "format": "<div class=\"iot iot-box\">\n  <div class=\"iot-row\" style=\"margin-bottom:6px; gap:4px;\">\n    <button class=\"iot-chip\" ng-class=\"{on: !ui.cat}\" ng-click=\"ui.cat = null\">All <b>{{rows.length}}</b></button>\n    <button class=\"iot-chip\" ng-repeat=\"c in cats track by c.key\" ng-class=\"{on: ui.cat === c.key}\"\n            ng-click=\"ui.cat = (ui.cat === c.key ? null : c.key)\" title=\"{{c.help}}\">\n      <span class=\"iot-sev {{c.sev}}\"><i class=\"fa {{icon[c.sev]}}\"></i></span>{{c.label}} <b>{{c.n}}</b></button>\n  </div>\n  <div style=\"max-height:372px; overflow:auto;\">\n    <table class=\"iot-table\" ng-if=\"shown.length\">\n      <tr><th>Severity</th><th>Station</th><th>Alarm</th><th class=\"num\">Value</th></tr>\n      <tr class=\"click\" ng-repeat=\"a in shown track by $index\" ng-click=\"select(a)\" title=\"Show {{a.name}} in Station status\">\n        <td><span class=\"iot-sev {{a.sev}}\"><i class=\"fa {{icon[a.sev]}}\"></i>{{sevName[a.sev]}}</span></td>\n        <td>{{a.name}}</td><td>{{a.text}}</td><td class=\"num\" style=\"white-space:nowrap;\">{{a.value}}</td>\n      </tr>\n    </table>\n    <div class=\"iot-empty\" ng-if=\"!shown.length\"><i class=\"fa fa-check-circle\" style=\"color:#2ecc71;\"></i>\n      No active alarms{{ui.cat ? ' in this category' : ''}}.</div>\n  </div>\n  <div class=\"iot-muted\" style=\"margin-top:4px;\">Durations in event time. Click an alarm to open the station's details below.</div>\n</div>\n<script>\n(function (scope) {\n  scope.ui = scope.ui || { cat: null };\n  scope.icon = { crit: 'fa-exclamation-circle', warn: 'fa-exclamation-triangle', info: 'fa-info-circle' };\n  scope.sevName = { crit: 'Critical', warn: 'Warning', info: 'Info' };\n  var RANK = { crit: 0, warn: 1, info: 2 };\n  function oosText(s) {\n    if (!s.installed) return 'not installed';\n    if (!s.renting && !s.returning) return 'not renting or returning';\n    return !s.renting ? 'not renting' : 'not returning';\n  }\n  function build() {\n    var p = (scope.msg && scope.msg.payload) || {}, h = p.longH || 1, rows = [];\n    (p.emptyLong || []).forEach(function (s) { rows.push({ cat: 'empty', sev: 'crit', id: s.id, name: s.name, text: 'Empty: no bikes', value: s.hours + ' h', sort: s.hours }); });\n    (p.oos || []).forEach(function (s) { rows.push({ cat: 'oos', sev: 'crit', id: s.id, name: s.name, text: 'Out of service: ' + oosText(s), value: s.hours + ' h', sort: s.hours }); });\n    (p.fullLong || []).forEach(function (s) { rows.push({ cat: 'full', sev: 'warn', id: s.id, name: s.name, text: 'Full: no free docks', value: s.hours + ' h', sort: s.hours }); });\n    (p.high || []).forEach(function (s) { rows.push({ cat: 'high', sev: 'info', id: s.station_id, name: s.name, text: 'High demand', value: s.dep3h + ' departures in 3 h', sort: Number(s.dep3h) }); });\n    (p.idle || []).forEach(function (s) { rows.push({ cat: 'idle', sev: 'info', id: s.station_id, name: s.name, text: 'Underused', value: 'no departure in 24 h', sort: 0 }); });\n    rows.sort(function (a, b) { return (RANK[a.sev] - RANK[b.sev]) || (b.sort - a.sort); });\n    scope.rows = rows;\n    scope.cats = [\n      { key: 'empty', sev: 'crit', label: 'Empty > ' + h + ' h', help: 'No bikes for more than ' + h + ' h of event time: rebalancing needed' },\n      { key: 'oos', sev: 'crit', label: 'Out of service', help: 'The station reports it is not installed, not renting or not returning' },\n      { key: 'full', sev: 'warn', label: 'Full > ' + h + ' h', help: 'No free docks for more than ' + h + ' h of event time: riders cannot return bikes' },\n      { key: 'high', sev: 'info', label: 'High demand (3 h)', help: 'The 5 stations with the most departures in the last 3 h of event time' },\n      { key: 'idle', sev: 'info', label: 'Underused (24 h)', help: 'No departure in the last 24 h of event time' }\n    ];\n    scope.cats.forEach(function (c) { c.n = rows.filter(function (r) { return r.cat === c.key; }).length; });\n    scope.shown = scope.ui.cat ? rows.filter(function (r) { return r.cat === scope.ui.cat; }) : rows;\n  }\n  // The Station status widget (same page) listens for this event\n  scope.select = function (a) { window.dispatchEvent(new CustomEvent('bikes:select-station', { detail: a.id })); };\n  scope.$watch('msg', build);\n  scope.$watch('ui.cat', build);\n})(scope);\n</script>",
     "storeOutMessages": false,
     "fwdInMessages": false,
     "resendOnRefresh": true,
@@ -1590,7 +1633,7 @@
     "type": "ui_group",
     "name": "Station profiles (latest training)",
     "tab": "tab_map",
-    "order": 2,
+    "order": 3,
     "disp": true,
     "width": 12,
     "collapse": false
@@ -1600,7 +1643,7 @@
     "type": "ui_group",
     "name": "How the profiles evolve",
     "tab": "tab_map",
-    "order": 3,
+    "order": 4,
     "disp": true,
     "width": 12,
     "collapse": false
@@ -1635,7 +1678,7 @@
     "type": "function",
     "z": "flow_clusters_id",
     "name": "SQL: profiles + evolution",
-    "func": "var latest = \"(SELECT MAX(trained_at) FROM station_clusters)\";\nvar profiles = \"SELECT cluster, COUNT(*) AS n, MAX(k) AS k, MAX(silhouette) AS silhouette, DATE_FORMAT(MAX(trained_at), '%Y-%m-%d %H:%i') AS trained_at, \" +\n    \"AVG(JSON_EXTRACT(features, '$.trips_per_dock_per_day')) AS turnover, \" +\n    \"AVG(JSON_EXTRACT(features, '$.net_flow')) AS net_flow, \" +\n    \"AVG(JSON_EXTRACT(features, '$.mean_duration_s')) AS duration_s, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_ebike')) AS ebike, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_casual')) AS casual, \" +\n    \"AVG(JSON_EXTRACT(features, '$.occupancy_rate')) AS occupancy, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_time_empty')) AS pct_empty, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_time_full')) AS pct_full, \" +\n    \"GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ') AS stations \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"WHERE trained_at = \" + latest + \" GROUP BY cluster ORDER BY cluster;\";\nvar evolution = \"SELECT DATE_FORMAT(trained_at, '%m-%d %H:%i') AS t, MAX(k) AS k, MAX(silhouette) AS silhouette, \" +\n    \"SUM(cluster = 0) AS c0, SUM(cluster = 1) AS c1, SUM(cluster = 2) AS c2, SUM(cluster = 3) AS c3, SUM(cluster = 4) AS c4 \" +\n    \"FROM station_clusters GROUP BY trained_at ORDER BY trained_at;\";\nvar changes = \"SELECT s.name, p.cluster AS prev, c.cluster AS cur \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"JOIN station_clusters p ON p.station_id = c.station_id AND p.trained_at = \" +\n    \"(SELECT MAX(trained_at) FROM station_clusters WHERE trained_at < \" + latest + \") \" +\n    \"WHERE c.trained_at = \" + latest + \" AND c.cluster <> p.cluster ORDER BY s.name;\";\nvar anomalies = \"SELECT s.name, c.cluster, JSON_EXTRACT(features, '$.anomaly_score') AS score, \" +\n    \"JSON_EXTRACT(features, '$.net_flow') AS net_flow, JSON_EXTRACT(features, '$.trips_per_dock_per_day') AS turnover, \" +\n    \"JSON_EXTRACT(features, '$.pct_time_empty') AS pct_empty, JSON_EXTRACT(features, '$.pct_time_full') AS pct_full \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"WHERE c.trained_at = \" + latest + \" AND JSON_UNQUOTE(JSON_EXTRACT(features, '$.is_anomaly')) = 'true' \" +\n    \"ORDER BY score DESC;\";\nreturn [{ topic: profiles, payload: [] }, { topic: evolution, payload: [] }, { topic: changes, payload: [] },\n        { topic: anomalies, payload: [] }];\n",
+    "func": "var latest = \"(SELECT MAX(trained_at) FROM station_clusters)\";\nvar profiles = \"SELECT cluster, COUNT(*) AS n, MAX(k) AS k, MAX(silhouette) AS silhouette, DATE_FORMAT(MAX(trained_at), '%Y-%m-%d %H:%i') AS trained_at, \" +\n    \"AVG(JSON_EXTRACT(features, '$.trips_per_dock_per_day')) AS turnover, \" +\n    \"AVG(JSON_EXTRACT(features, '$.net_flow')) AS net_flow, \" +\n    \"AVG(JSON_EXTRACT(features, '$.mean_duration_s')) AS duration_s, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_ebike')) AS ebike, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_casual')) AS casual, \" +\n    \"AVG(JSON_EXTRACT(features, '$.occupancy_rate')) AS occupancy, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_time_empty')) AS pct_empty, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_time_full')) AS pct_full, \" +\n    \"GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ') AS stations \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"WHERE trained_at = \" + latest + \" GROUP BY cluster ORDER BY cluster;\";\nvar evolution = \"SELECT DATE_FORMAT(trained_at, '%m-%d %H:%i') AS t, MAX(k) AS k, MAX(silhouette) AS silhouette, \" +\n    \"SUM(cluster = 0) AS c0, SUM(cluster = 1) AS c1, SUM(cluster = 2) AS c2, SUM(cluster = 3) AS c3, SUM(cluster = 4) AS c4 \" +\n    \"FROM station_clusters GROUP BY trained_at ORDER BY trained_at;\";\nvar changes = \"SELECT s.name, p.cluster AS prev, c.cluster AS cur \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"JOIN station_clusters p ON p.station_id = c.station_id AND p.trained_at = \" +\n    \"(SELECT MAX(trained_at) FROM station_clusters WHERE trained_at < \" + latest + \") \" +\n    \"WHERE c.trained_at = \" + latest + \" AND c.cluster <> p.cluster ORDER BY s.name;\";\nvar anomalies = \"SELECT s.station_id, s.name, c.cluster, JSON_EXTRACT(features, '$.anomaly_score') AS score, \" +\n    \"JSON_EXTRACT(features, '$.net_flow') AS net_flow, JSON_EXTRACT(features, '$.trips_per_dock_per_day') AS turnover, \" +\n    \"JSON_EXTRACT(features, '$.pct_time_empty') AS pct_empty, JSON_EXTRACT(features, '$.pct_time_full') AS pct_full \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"WHERE c.trained_at = \" + latest + \" AND JSON_UNQUOTE(JSON_EXTRACT(features, '$.is_anomaly')) = 'true' \" +\n    \"ORDER BY score DESC;\";\nreturn [{ topic: profiles, payload: [] }, { topic: evolution, payload: [] }, { topic: changes, payload: [] },\n        { topic: anomalies, payload: [] }];\n",
     "outputs": 4,
     "timeout": 0,
     "noerr": 0,
@@ -1678,7 +1721,7 @@
     "type": "function",
     "z": "flow_clusters_id",
     "name": "Format anomalies",
-    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nreturn { payload: rows.map(function(r) { return {\n    name: r.name, cluster: r.cluster, score: Number(r.score).toFixed(3),\n    net: Number(r.net_flow).toFixed(1), turnover: Number(r.turnover).toFixed(2),\n    empty: Math.round(100 * Number(r.pct_empty)), full: Math.round(100 * Number(r.pct_full)) }; }) };\n",
+    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar ids = {};\nrows.forEach(function(r) { if (r.station_id) ids[r.station_id] = true; });\nglobal.set('anomalies', ids);   // station panel on Live Operations\nreturn { payload: rows.map(function(r) { return {\n    name: r.name, cluster: r.cluster, score: Number(r.score).toFixed(3),\n    net: Number(r.net_flow).toFixed(1), turnover: Number(r.turnover).toFixed(2),\n    empty: Math.round(100 * Number(r.pct_empty)), full: Math.round(100 * Number(r.pct_full)) }; }) };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -1702,7 +1745,7 @@
     "order": 2,
     "width": 12,
     "height": 4,
-    "format": "<div style=\"font-size:12px;\">\n  <div style=\"color:#aaa; margin-bottom:4px;\">Anomalous stations (Isolation Forest on the same features): they behave unlike\n    any profile and are worth a closer look by the operators.</div>\n  <table style=\"width:100%; border-collapse:collapse; color:#ddd;\" ng-if=\"msg.payload.length\">\n    <tr style=\"color:#aaa;\"><th style=\"text-align:left;\">Station</th><th>Profile</th><th>Score</th><th>Net flow/day</th>\n        <th>Trips/dock/day</th><th>Empty %</th><th>Full %</th></tr>\n    <tr ng-repeat=\"a in msg.payload\" style=\"text-align:center;\">\n      <td style=\"text-align:left;\">{{a.name}}</td><td>{{a.cluster}}</td><td>{{a.score}}</td><td>{{a.net}}</td>\n      <td>{{a.turnover}}</td><td>{{a.empty}}</td><td>{{a.full}}</td></tr>\n  </table>\n  <span ng-if=\"!msg.payload.length\" style=\"color:#777;\">none in the latest training</span>\n</div>",
+    "format": "<div style=\"font-size:12px;\">\n  <div style=\"color:#aaa; margin-bottom:4px;\">Anomalous stations (Isolation Forest on the same features): they behave unlike\n    any profile and are worth a closer look by the operators.</div>\n  <table style=\"width:100%; border-collapse:collapse; color:#ddd;\" ng-if=\"msg.payload.length\">\n    <tr style=\"color:#aaa;\"><th style=\"text-align:left;\">Station</th><th>Profile</th><th title=\"Isolation Forest score: higher = more unusual\">Score</th><th>Net flow/day</th>\n        <th>Trips/dock/day</th><th>Empty %</th><th>Full %</th></tr>\n    <tr ng-repeat=\"a in msg.payload\" style=\"text-align:center;\">\n      <td style=\"text-align:left;\">{{a.name}}</td><td><span class=\"iot-swatch\" ng-style=\"{background: colours[a.cluster % 5]}\"></span> {{a.cluster}}</td><td>{{a.score}}</td><td>{{a.net}}</td>\n      <td>{{a.turnover}}</td><td>{{a.empty}}</td><td>{{a.full}}</td></tr>\n  </table>\n  <span ng-if=\"!msg.payload.length\" style=\"color:#777;\">none in the latest training</span>\n</div>\n<script>\n(function (scope) { scope.colours = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd']; })(scope);\n</script>",
     "storeOutMessages": false,
     "fwdInMessages": false,
     "resendOnRefresh": true,
@@ -1761,7 +1804,7 @@
     "type": "function",
     "z": "flow_clusters_id",
     "name": "Name the profiles",
-    "func": "// Same colours as the map markers (Marker style). A profile is described by the features where it\n// differs most from the network average.\nvar COLOURS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar feats = ['turnover', 'net_flow', 'duration_s', 'ebike', 'casual', 'occupancy', 'pct_empty', 'pct_full'];\nvar total = rows.reduce(function(a, r) { return a + Number(r.n); }, 0);\nvar mean = {};\nfeats.forEach(function(f) { mean[f] = rows.reduce(function(a, r) { return a + Number(r[f]) * Number(r.n); }, 0) / total; });\nfunction tags(r) {\n    var t = [];\n    var rel = function(f) { return mean[f] ? Number(r[f]) / mean[f] : 1; };\n    if (rel('turnover') > 1.3) t.push('high demand'); else if (rel('turnover') < 0.7) t.push('low use');\n    if (Number(r.net_flow) > 3) t.push('net receiver'); else if (Number(r.net_flow) < -3) t.push('net sender');\n    if (rel('pct_empty') > 1.5 && Number(r.pct_empty) > 0.1) t.push('often empty');\n    if (rel('pct_full') > 1.5 && Number(r.pct_full) > 0.03) t.push('often full');\n    if (rel('casual') > 1.25) t.push('leisure / casual');\n    if (rel('ebike') > 1.25) t.push('e-bike heavy');\n    if (rel('duration_s') > 1.25) t.push('long trips');\n    return t.length ? t.join(', ') : 'average';\n}\nvar r0 = rows[0];\nreturn { payload: {\n    trainedAt: r0.trained_at, k: r0.k,\n    silhouette: Number(r0.silhouette).toFixed(3),\n    profiles: rows.map(function(r) { return {\n        cluster: r.cluster, colour: COLOURS[r.cluster % COLOURS.length], n: r.n, tags: tags(r),\n        turnover: Number(r.turnover).toFixed(2), net: Number(r.net_flow).toFixed(1),\n        duration: (Number(r.duration_s) / 60).toFixed(1), casual: Math.round(100 * r.casual),\n        ebike: Math.round(100 * r.ebike), occ: Math.round(100 * r.occupancy),\n        empty: Math.round(100 * r.pct_empty), full: Math.round(100 * r.pct_full),\n        stations: Number(r.n) <= 6 ? r.stations : ''\n    }; })\n} };\n",
+    "func": "// Same colours as the map markers (Marker style). A profile is described by the features where it\n// differs most from the network average.\nvar COLOURS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar feats = ['turnover', 'net_flow', 'duration_s', 'ebike', 'casual', 'occupancy', 'pct_empty', 'pct_full'];\nvar total = rows.reduce(function(a, r) { return a + Number(r.n); }, 0);\nvar mean = {};\nfeats.forEach(function(f) { mean[f] = rows.reduce(function(a, r) { return a + Number(r[f]) * Number(r.n); }, 0) / total; });\nfunction tags(r) {\n    var t = [];\n    var rel = function(f) { return mean[f] ? Number(r[f]) / mean[f] : 1; };\n    if (rel('turnover') > 1.3) t.push('high demand'); else if (rel('turnover') < 0.7) t.push('low use');\n    if (Number(r.net_flow) > 3) t.push('net receiver'); else if (Number(r.net_flow) < -3) t.push('net sender');\n    if (rel('pct_empty') > 1.5 && Number(r.pct_empty) > 0.1) t.push('often empty');\n    if (rel('pct_full') > 1.5 && Number(r.pct_full) > 0.03) t.push('often full');\n    if (rel('casual') > 1.25) t.push('leisure / casual');\n    if (rel('ebike') > 1.25) t.push('e-bike heavy');\n    if (rel('duration_s') > 1.25) t.push('long trips');\n    return t.length ? t.join(', ') : 'average';\n}\nvar r0 = rows[0];\nvar out = { payload: {\n    trainedAt: r0.trained_at, k: r0.k,\n    silhouette: Number(r0.silhouette).toFixed(3),\n    profiles: rows.map(function(r) { return {\n        cluster: r.cluster, colour: COLOURS[r.cluster % COLOURS.length], n: r.n, tags: tags(r),\n        turnover: Number(r.turnover).toFixed(2), net: Number(r.net_flow).toFixed(1),\n        duration: (Number(r.duration_s) / 60).toFixed(1), casual: Math.round(100 * r.casual),\n        ebike: Math.round(100 * r.ebike), occ: Math.round(100 * r.occupancy),\n        empty: Math.round(100 * r.pct_empty), full: Math.round(100 * r.pct_full),\n        stations: Number(r.n) <= 6 ? r.stations : ''\n    }; })\n} };\n// Names and colours of the profiles, for the map legend and the station panel on Live Operations\nvar info = {};\nout.payload.profiles.forEach(function(p) { info[p.cluster] = { tags: p.tags, colour: p.colour, n: p.n }; });\nglobal.set('profileInfo', info);\nreturn out;\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -1772,7 +1815,8 @@
     "y": 260,
     "wires": [
       [
-        "tpl_profiles"
+        "tpl_profiles",
+        "tpl_map_legend"
       ]
     ]
   },
@@ -1925,7 +1969,7 @@
     "order": 3,
     "width": 6,
     "height": 4,
-    "format": "<div style=\"font-size:12px;\">\n  <div style=\"color:#aaa; margin-bottom:4px;\">Stations that changed profile in the latest training ({{msg.payload.length || 0}})</div>\n  <div style=\"max-height:150px; overflow:auto;\">\n    <div ng-repeat=\"r in msg.payload\">{{r.name}}: {{r.prev}} &rarr; {{r.cur}}</div>\n    <span ng-if=\"!msg.payload.length\" style=\"color:#777;\">none</span>\n  </div>\n</div>",
+    "format": "<div style=\"font-size:12px;\">\n  <div style=\"color:#aaa; margin-bottom:4px;\">Stations that changed profile in the latest training ({{msg.payload.length || 0}})</div>\n  <div style=\"max-height:150px; overflow:auto;\">\n    <div ng-repeat=\"r in msg.payload\">{{r.name}}: <span class=\"iot-swatch\" ng-style=\"{background: colours[r.prev % 5]}\"></span> {{r.prev}} &rarr; <span class=\"iot-swatch\" ng-style=\"{background: colours[r.cur % 5]}\"></span> {{r.cur}}</div>\n    <span ng-if=\"!msg.payload.length\" style=\"color:#777;\">none</span>\n  </div>\n</div>\n<script>\n(function (scope) { scope.colours = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd']; })(scope);\n</script>",
     "storeOutMessages": false,
     "fwdInMessages": false,
     "resendOnRefresh": true,
@@ -1933,6 +1977,894 @@
     "className": "",
     "x": 1100,
     "y": 380,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "tab_system",
+    "type": "ui_tab",
+    "name": "System Health",
+    "icon": "fa-heartbeat",
+    "order": 4,
+    "disabled": false,
+    "hidden": false
+  },
+  {
+    "id": "flow_system_id",
+    "type": "tab",
+    "label": "System Health",
+    "disabled": false,
+    "info": "System Health page and the status bar at the top of every page.\n\n*System state* collects the broker connection (status node on Live Operations), the live summary, the alarm counts and a MySQL check every 10 s, and sends one message to the four status bars and the Services table. The other widgets query MySQL every 30 s."
+  },
+  {
+    "id": "tpl_global_css",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "",
+    "name": "Shared style (site head)",
+    "order": 0,
+    "width": 0,
+    "height": 0,
+    "format": "<style>\n:root { --iot-ok:#2ecc71; --iot-warn:#f39c12; --iot-crit:#e74c3c; --iot-info:#3498db; --iot-off:#7f8c8d;\n        --iot-text:#e8ecef; --iot-muted:#9aa7b0; --iot-line:#33414a; --iot-card:#263238; }\n.iot { font-size:12px; color:var(--iot-text); }\n.iot-muted { color:var(--iot-muted); }\n.iot-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }\n.iot-pill { display:inline-flex; align-items:center; gap:6px; padding:2px 9px; border-radius:12px;\n            background:rgba(255,255,255,.06); white-space:nowrap; line-height:18px; }\n.iot-dot { width:9px; height:9px; border-radius:50%; display:inline-block; flex:none; background:var(--iot-off); }\n.iot-dot.ok { background:var(--iot-ok); } .iot-dot.warn { background:var(--iot-warn); }\n.iot-dot.crit { background:var(--iot-crit); } .iot-dot.info { background:var(--iot-info); }\n.iot-dot.off { background:var(--iot-off); } .iot-dot.flag { background:#000; box-shadow:inset 0 0 0 1px #9aa7b0; }\n.iot-dot.pulse { animation:iot-pulse 2s ease-in-out infinite; }\n@keyframes iot-pulse { 0%,100% { box-shadow:0 0 0 0 rgba(46,204,113,.7); } 50% { box-shadow:0 0 0 4px rgba(46,204,113,0); } }\n.iot-badge { display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:12px; font-weight:600;\n             cursor:pointer; border:1px solid transparent; line-height:18px; }\n.iot-badge.crit { background:rgba(231,76,60,.18); color:#ff8a7d; border-color:rgba(231,76,60,.55); }\n.iot-badge.warn { background:rgba(243,156,18,.16); color:#f8c471; border-color:rgba(243,156,18,.5); }\n.iot-badge.info { background:rgba(52,152,219,.16); color:#85c1e9; border-color:rgba(52,152,219,.5); }\n.iot-badge.zero { opacity:.4; }\n.iot-chip { display:inline-flex; align-items:center; gap:5px; cursor:pointer; border:1px solid var(--iot-line);\n            border-radius:12px; padding:2px 10px; background:transparent; color:var(--iot-text); font-size:12px;\n            line-height:18px; font-family:inherit; }\n.iot-chip:hover { border-color:#5d6d7e; }\n.iot-chip.on { background:rgba(52,152,219,.22); border-color:var(--iot-info); }\n.iot-chip.live-on { background:rgba(46,204,113,.18); border-color:#2ecc71; }\n.iot-chip[disabled] { opacity:.4; cursor:default; }\n.iot-stats { display:flex; gap:6px; flex-wrap:wrap; }\n.iot-stat { flex:1 1 0; min-width:84px; background:var(--iot-card); border-radius:4px; padding:3px 8px; }\n.iot-stat .v { font-size:16px; font-weight:600; line-height:20px; white-space:nowrap; }\n.iot-stat .v small { font-size:11px; font-weight:400; color:var(--iot-muted); margin-left:3px; }\n.iot-stat .l { font-size:11px; color:var(--iot-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }\n.iot-table { width:100%; border-collapse:collapse; font-size:12px; color:var(--iot-text); }\n.iot-table th { color:var(--iot-muted); font-weight:500; text-align:left; padding:4px 6px;\n                border-bottom:1px solid var(--iot-line); position:sticky; top:0; background:#1e272c; white-space:nowrap; }\n.iot-table td { padding:4px 6px; border-bottom:1px solid #2a2a2a; vertical-align:top; }\n.iot-table .num { text-align:right; }\n.iot-table tr.click { cursor:pointer; } .iot-table tr.click:hover td { background:rgba(255,255,255,.05); }\n.iot-input { background:#181818; color:#eee; border:1px solid #444; padding:4px 8px; border-radius:3px; font-size:12px;\n             font-family:inherit; }\n.iot-sev { display:inline-flex; align-items:center; gap:4px; font-weight:600; font-size:11px; text-transform:uppercase;\n           letter-spacing:.3px; white-space:nowrap; }\n.iot-sev.crit { color:#ff6b5e; } .iot-sev.warn { color:#f5b041; } .iot-sev.info { color:#5dade2; }\n.iot-empty { color:var(--iot-muted); padding:8px 2px; }\n.iot-swatch { display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:middle; flex:none; }\n.iot-help { color:var(--iot-muted); cursor:help; }\n/* Responsive: custom widgets stay inside their cards at any zoom level or window width */\n.iot-box { height:100%; overflow:auto; }\n.iot-strip { height:100%; display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; overflow-x:hidden; overflow-y:auto; }\n.iot-strip > .iot-row { gap:6px; }\n.iot-compact { display:none; }\n@media (max-width: 1500px) { .iot-opt { display:none !important; } .iot-compact { display:inline; } }\n@media (max-width: 900px) { .iot-opt2 { display:none !important; } .oc-split { flex-direction:column; } .oc-split > .oc-detail { width:100% !important; } }\n</style>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": false,
+    "templateScope": "global",
+    "className": "",
+    "x": 170,
+    "y": 40,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "grp_strip_live",
+    "type": "ui_group",
+    "name": "Status",
+    "tab": "tab_live",
+    "order": 1,
+    "disp": false,
+    "width": 24,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "tpl_strip_live",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "grp_strip_live",
+    "name": "Status bar (live)",
+    "order": 1,
+    "width": 24,
+    "height": 1,
+    "format": "<div class=\"iot iot-strip\">\n  <div class=\"iot-row\">\n    <span class=\"iot-pill\" title=\"MQTT broker (Mosquitto over TLS) that carries the live data: {{v.broker.text}}\"><span class=\"iot-dot\" ng-class=\"v.broker.cls\"></span>Broker<span class=\"iot-opt\">{{v.broker.text}}</span></span>\n    <span class=\"iot-pill\" title=\"MySQL: {{v.db.text}} ({{v.db.title}})\"><span class=\"iot-dot\" ng-class=\"v.db.cls\"></span>Database<span class=\"iot-opt\">{{v.db.text}}</span></span>\n    <span class=\"iot-pill\" title=\"Live summary published by the processor every 2 s (wall clock): {{v.feed.text}}\"><span class=\"iot-dot\" ng-class=\"v.feed.cls\"></span><span class=\"iot-opt\">{{v.feed.text}}</span><span class=\"iot-compact\">Live feed</span></span>\n    <span class=\"iot-pill\" title=\"Event time: timestamp of the newest stored message (dataset clock, UTC-04:00). It advances while Client 1 replays stage 2. {{v.event.text}}\"><i class=\"fa fa-clock-o\"></i><span class=\"iot-opt2\">Event time</span><b>{{v.event.time}}</b><span class=\"iot-dot\" ng-if=\"v.event.text\" ng-class=\"v.event.cls\"></span><span class=\"iot-muted iot-opt\">{{v.event.text}}</span></span>\n  </div>\n  <div class=\"iot-row\">\n    <span class=\"iot-muted iot-opt\">Active alarms</span>\n    <span class=\"iot-badge crit\" ng-class=\"{zero: !v.alarms.critical}\" ng-click=\"openAlarms()\" title=\"Critical: station empty for more than 1 h, or out of service. Click to open Live Operations.\"><i class=\"fa fa-exclamation-circle\"></i>{{v.alarms.critical}}</span>\n    <span class=\"iot-badge warn\" ng-class=\"{zero: !v.alarms.warning}\" ng-click=\"openAlarms()\" title=\"Warning: station full for more than 1 h. Click to open Live Operations.\"><i class=\"fa fa-exclamation-triangle\"></i>{{v.alarms.warning}}</span>\n    <span class=\"iot-badge info\" ng-class=\"{zero: !v.alarms.info}\" ng-click=\"openAlarms()\" title=\"Info: high demand in the last 3 h, or no departure in 24 h. Click to open Live Operations.\"><i class=\"fa fa-info-circle\"></i>{{v.alarms.info}}</span>\n    <span class=\"iot-pill iot-help\" title=\"Live Operations: current state of the 83 stations. Station state is pushed over MQTT when it changes and the KPIs every 2 s; the 24 h trends and the demand alarms come from MySQL every 10 s. Click a station tile or an alarm to see the station's telemetry. All times are event time (dataset clock, UTC-04:00).\"><i class=\"fa fa-question-circle\"></i><span class=\"iot-opt\">Help</span></span>\n  </div>\n</div>\n<script>\n(function (scope) {\n\n  function age(ms) {\n    var s = Math.max(0, Math.round(ms / 1000));\n    if (s < 60) return s + ' s';\n    if (s < 3600) return Math.floor(s / 60) + ' min';\n    return (s / 3600).toFixed(1) + ' h';\n  }\n  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\n  function eventTime(ts) {\n    if (!ts) return '-';\n    var m = String(ts).match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}:\\d{2}(:\\d{2})?)/);\n    return m ? (Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] + ', ' + m[4]) : String(ts);\n  }\n  // Times are server epoch ms, compared with this browser's clock (same host or NTP)\n  function statusView(p, now) {\n    p = p || {};\n    var v = {}, b = p.broker || {}, d = p.db || {}, l = p.live || {}, ml = p.ml || {};\n    v.broker = b.state === 'connected' ? { cls: 'ok', text: 'connected' } :\n               b.state === 'connecting' ? { cls: 'warn', text: 'connecting' } :\n               b.state === 'disconnected' ? { cls: 'crit', text: 'disconnected' } : { cls: 'off', text: 'unknown' };\n    v.broker.since = b.since ? age(now - b.since) : '';\n    if (!d.checkedAt) v.db = { cls: 'off', text: 'not checked yet', title: 'checked every 10 s' };\n    else if (!d.ok) v.db = { cls: 'crit', text: 'error', title: d.error || 'query failed' };\n    else if (now - d.checkedAt > 35000) v.db = { cls: 'warn', text: 'no answer for ' + age(now - d.checkedAt), title: 'last answer ' + age(now - d.checkedAt) + ' ago' };\n    else v.db = { cls: 'ok', text: 'OK, ' + d.latencyMs + ' ms', title: 'last check ' + age(now - d.checkedAt) + ' ago, query time ' + d.latencyMs + ' ms' };\n    if (!l.receivedAt) v.feed = { cls: 'off', text: 'No live data yet', state: 'waiting' };\n    else {\n      var a = now - l.receivedAt;\n      v.feed = a < 10000 ? { cls: 'ok pulse', text: 'Live, updated ' + age(a) + ' ago', state: 'live' } :\n               a < 60000 ? { cls: 'warn', text: 'Delayed, last update ' + age(a) + ' ago', state: 'delayed' } :\n                           { cls: 'crit', text: 'Stale, last update ' + age(a) + ' ago', state: 'stale' };\n    }\n    var running = l.eventAdvancedAt && (now - l.eventAdvancedAt < 20000);\n    v.event = { time: eventTime(l.lastEventTs), cls: running ? 'ok pulse' : 'off',\n                text: !l.lastEventTs ? '' : (running ? 'replay running' : 'no new events') };\n    v.alarms = p.alarms || { critical: 0, warning: 0, info: 0 };\n    v.ml = ml.trainings ? { cls: 'ok', text: ml.trainings + (ml.trainings === 1 ? ' training' : ' trainings'),\n                            trainedAt: eventTime(ml.trainedAt), k: ml.k,\n                            silhouette: ml.silhouette == null ? '-' : Number(ml.silhouette).toFixed(3) }\n                        : { cls: 'warn', text: 'no training yet' };\n    v.summary = l.summary || null;\n    return v;\n  }\n  function refresh() { scope.v = statusView(scope.msg && scope.msg.payload, Date.now()); }\n  refresh();\n  scope.$watch('msg', refresh);\n  var timer = setInterval(function () { scope.$evalAsync(refresh); }, 1000);\n  scope.$on('$destroy', function () { clearInterval(timer); });\n\n  scope.openAlarms = function () { scope.send({ payload: { tab: 'Live Operations' } }); };\n})(scope);\n</script>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 600,
+    "y": 80,
+    "wires": [
+      [
+        "ui_nav_control"
+      ]
+    ]
+  },
+  {
+    "id": "grp_strip_map",
+    "type": "ui_group",
+    "name": "Status",
+    "tab": "tab_map",
+    "order": 1,
+    "disp": false,
+    "width": 24,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "tpl_strip_map",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "grp_strip_map",
+    "name": "Status bar (map)",
+    "order": 1,
+    "width": 24,
+    "height": 1,
+    "format": "<div class=\"iot iot-strip\">\n  <div class=\"iot-row\">\n    <span class=\"iot-pill\" title=\"MQTT broker (Mosquitto over TLS) that carries the live data: {{v.broker.text}}\"><span class=\"iot-dot\" ng-class=\"v.broker.cls\"></span>Broker<span class=\"iot-opt\">{{v.broker.text}}</span></span>\n    <span class=\"iot-pill\" title=\"MySQL: {{v.db.text}} ({{v.db.title}})\"><span class=\"iot-dot\" ng-class=\"v.db.cls\"></span>Database<span class=\"iot-opt\">{{v.db.text}}</span></span>\n    <span class=\"iot-pill\" title=\"Live summary published by the processor every 2 s (wall clock): {{v.feed.text}}\"><span class=\"iot-dot\" ng-class=\"v.feed.cls\"></span><span class=\"iot-opt\">{{v.feed.text}}</span><span class=\"iot-compact\">Live feed</span></span>\n    <span class=\"iot-pill\" title=\"Event time: timestamp of the newest stored message (dataset clock, UTC-04:00). It advances while Client 1 replays stage 2. {{v.event.text}}\"><i class=\"fa fa-clock-o\"></i><span class=\"iot-opt2\">Event time</span><b>{{v.event.time}}</b><span class=\"iot-dot\" ng-if=\"v.event.text\" ng-class=\"v.event.cls\"></span><span class=\"iot-muted iot-opt\">{{v.event.text}}</span></span>\n  </div>\n  <div class=\"iot-row\">\n    <span class=\"iot-muted iot-opt\">Active alarms</span>\n    <span class=\"iot-badge crit\" ng-class=\"{zero: !v.alarms.critical}\" ng-click=\"openAlarms()\" title=\"Critical: station empty for more than 1 h, or out of service. Click to open Live Operations.\"><i class=\"fa fa-exclamation-circle\"></i>{{v.alarms.critical}}</span>\n    <span class=\"iot-badge warn\" ng-class=\"{zero: !v.alarms.warning}\" ng-click=\"openAlarms()\" title=\"Warning: station full for more than 1 h. Click to open Live Operations.\"><i class=\"fa fa-exclamation-triangle\"></i>{{v.alarms.warning}}</span>\n    <span class=\"iot-badge info\" ng-class=\"{zero: !v.alarms.info}\" ng-click=\"openAlarms()\" title=\"Info: high demand in the last 3 h, or no departure in 24 h. Click to open Live Operations.\"><i class=\"fa fa-info-circle\"></i>{{v.alarms.info}}</span>\n    <span class=\"iot-pill iot-help\" title=\"Map & Station Profiles: stations coloured by the behaviour profile found by K-Means (ML service, retrained every 6 h of event time). Anomalous stations come from an Isolation Forest on the same features. Refreshed every 30 s. Click a marker for its details; the layer button on the map shows or hides profiles.\"><i class=\"fa fa-question-circle\"></i><span class=\"iot-opt\">Help</span></span>\n  </div>\n</div>\n<script>\n(function (scope) {\n\n  function age(ms) {\n    var s = Math.max(0, Math.round(ms / 1000));\n    if (s < 60) return s + ' s';\n    if (s < 3600) return Math.floor(s / 60) + ' min';\n    return (s / 3600).toFixed(1) + ' h';\n  }\n  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\n  function eventTime(ts) {\n    if (!ts) return '-';\n    var m = String(ts).match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}:\\d{2}(:\\d{2})?)/);\n    return m ? (Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] + ', ' + m[4]) : String(ts);\n  }\n  // Times are server epoch ms, compared with this browser's clock (same host or NTP)\n  function statusView(p, now) {\n    p = p || {};\n    var v = {}, b = p.broker || {}, d = p.db || {}, l = p.live || {}, ml = p.ml || {};\n    v.broker = b.state === 'connected' ? { cls: 'ok', text: 'connected' } :\n               b.state === 'connecting' ? { cls: 'warn', text: 'connecting' } :\n               b.state === 'disconnected' ? { cls: 'crit', text: 'disconnected' } : { cls: 'off', text: 'unknown' };\n    v.broker.since = b.since ? age(now - b.since) : '';\n    if (!d.checkedAt) v.db = { cls: 'off', text: 'not checked yet', title: 'checked every 10 s' };\n    else if (!d.ok) v.db = { cls: 'crit', text: 'error', title: d.error || 'query failed' };\n    else if (now - d.checkedAt > 35000) v.db = { cls: 'warn', text: 'no answer for ' + age(now - d.checkedAt), title: 'last answer ' + age(now - d.checkedAt) + ' ago' };\n    else v.db = { cls: 'ok', text: 'OK, ' + d.latencyMs + ' ms', title: 'last check ' + age(now - d.checkedAt) + ' ago, query time ' + d.latencyMs + ' ms' };\n    if (!l.receivedAt) v.feed = { cls: 'off', text: 'No live data yet', state: 'waiting' };\n    else {\n      var a = now - l.receivedAt;\n      v.feed = a < 10000 ? { cls: 'ok pulse', text: 'Live, updated ' + age(a) + ' ago', state: 'live' } :\n               a < 60000 ? { cls: 'warn', text: 'Delayed, last update ' + age(a) + ' ago', state: 'delayed' } :\n                           { cls: 'crit', text: 'Stale, last update ' + age(a) + ' ago', state: 'stale' };\n    }\n    var running = l.eventAdvancedAt && (now - l.eventAdvancedAt < 20000);\n    v.event = { time: eventTime(l.lastEventTs), cls: running ? 'ok pulse' : 'off',\n                text: !l.lastEventTs ? '' : (running ? 'replay running' : 'no new events') };\n    v.alarms = p.alarms || { critical: 0, warning: 0, info: 0 };\n    v.ml = ml.trainings ? { cls: 'ok', text: ml.trainings + (ml.trainings === 1 ? ' training' : ' trainings'),\n                            trainedAt: eventTime(ml.trainedAt), k: ml.k,\n                            silhouette: ml.silhouette == null ? '-' : Number(ml.silhouette).toFixed(3) }\n                        : { cls: 'warn', text: 'no training yet' };\n    v.summary = l.summary || null;\n    return v;\n  }\n  function refresh() { scope.v = statusView(scope.msg && scope.msg.payload, Date.now()); }\n  refresh();\n  scope.$watch('msg', refresh);\n  var timer = setInterval(function () { scope.$evalAsync(refresh); }, 1000);\n  scope.$on('$destroy', function () { clearInterval(timer); });\n\n  scope.openAlarms = function () { scope.send({ payload: { tab: 'Live Operations' } }); };\n})(scope);\n</script>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 600,
+    "y": 120,
+    "wires": [
+      [
+        "ui_nav_control"
+      ]
+    ]
+  },
+  {
+    "id": "grp_strip_hist",
+    "type": "ui_group",
+    "name": "Status",
+    "tab": "tab_historical",
+    "order": 1,
+    "disp": false,
+    "width": 24,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "tpl_strip_hist",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "grp_strip_hist",
+    "name": "Status bar (hist)",
+    "order": 1,
+    "width": 24,
+    "height": 1,
+    "format": "<div class=\"iot iot-strip\">\n  <div class=\"iot-row\">\n    <span class=\"iot-pill\" title=\"MQTT broker (Mosquitto over TLS) that carries the live data: {{v.broker.text}}\"><span class=\"iot-dot\" ng-class=\"v.broker.cls\"></span>Broker<span class=\"iot-opt\">{{v.broker.text}}</span></span>\n    <span class=\"iot-pill\" title=\"MySQL: {{v.db.text}} ({{v.db.title}})\"><span class=\"iot-dot\" ng-class=\"v.db.cls\"></span>Database<span class=\"iot-opt\">{{v.db.text}}</span></span>\n    <span class=\"iot-pill\" title=\"Live summary published by the processor every 2 s (wall clock): {{v.feed.text}}\"><span class=\"iot-dot\" ng-class=\"v.feed.cls\"></span><span class=\"iot-opt\">{{v.feed.text}}</span><span class=\"iot-compact\">Live feed</span></span>\n    <span class=\"iot-pill\" title=\"Event time: timestamp of the newest stored message (dataset clock, UTC-04:00). It advances while Client 1 replays stage 2. {{v.event.text}}\"><i class=\"fa fa-clock-o\"></i><span class=\"iot-opt2\">Event time</span><b>{{v.event.time}}</b><span class=\"iot-dot\" ng-if=\"v.event.text\" ng-class=\"v.event.cls\"></span><span class=\"iot-muted iot-opt\">{{v.event.text}}</span></span>\n  </div>\n  <div class=\"iot-row\">\n    <span class=\"iot-muted iot-opt\">Active alarms</span>\n    <span class=\"iot-badge crit\" ng-class=\"{zero: !v.alarms.critical}\" ng-click=\"openAlarms()\" title=\"Critical: station empty for more than 1 h, or out of service. Click to open Live Operations.\"><i class=\"fa fa-exclamation-circle\"></i>{{v.alarms.critical}}</span>\n    <span class=\"iot-badge warn\" ng-class=\"{zero: !v.alarms.warning}\" ng-click=\"openAlarms()\" title=\"Warning: station full for more than 1 h. Click to open Live Operations.\"><i class=\"fa fa-exclamation-triangle\"></i>{{v.alarms.warning}}</span>\n    <span class=\"iot-badge info\" ng-class=\"{zero: !v.alarms.info}\" ng-click=\"openAlarms()\" title=\"Info: high demand in the last 3 h, or no departure in 24 h. Click to open Live Operations.\"><i class=\"fa fa-info-circle\"></i>{{v.alarms.info}}</span>\n    <span class=\"iot-pill iot-help\" title=\"Historical Analytics: stage 1 and stage 2 data from MySQL, for the period, granularity and data-quality filter chosen at the top. Refreshed every 60 s and when you change the filter; with Live mode ON, every second (to watch stage 2 data arrive). Hover a column title of the station table for its definition.\"><i class=\"fa fa-question-circle\"></i><span class=\"iot-opt\">Help</span></span>\n  </div>\n</div>\n<script>\n(function (scope) {\n\n  function age(ms) {\n    var s = Math.max(0, Math.round(ms / 1000));\n    if (s < 60) return s + ' s';\n    if (s < 3600) return Math.floor(s / 60) + ' min';\n    return (s / 3600).toFixed(1) + ' h';\n  }\n  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\n  function eventTime(ts) {\n    if (!ts) return '-';\n    var m = String(ts).match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}:\\d{2}(:\\d{2})?)/);\n    return m ? (Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] + ', ' + m[4]) : String(ts);\n  }\n  // Times are server epoch ms, compared with this browser's clock (same host or NTP)\n  function statusView(p, now) {\n    p = p || {};\n    var v = {}, b = p.broker || {}, d = p.db || {}, l = p.live || {}, ml = p.ml || {};\n    v.broker = b.state === 'connected' ? { cls: 'ok', text: 'connected' } :\n               b.state === 'connecting' ? { cls: 'warn', text: 'connecting' } :\n               b.state === 'disconnected' ? { cls: 'crit', text: 'disconnected' } : { cls: 'off', text: 'unknown' };\n    v.broker.since = b.since ? age(now - b.since) : '';\n    if (!d.checkedAt) v.db = { cls: 'off', text: 'not checked yet', title: 'checked every 10 s' };\n    else if (!d.ok) v.db = { cls: 'crit', text: 'error', title: d.error || 'query failed' };\n    else if (now - d.checkedAt > 35000) v.db = { cls: 'warn', text: 'no answer for ' + age(now - d.checkedAt), title: 'last answer ' + age(now - d.checkedAt) + ' ago' };\n    else v.db = { cls: 'ok', text: 'OK, ' + d.latencyMs + ' ms', title: 'last check ' + age(now - d.checkedAt) + ' ago, query time ' + d.latencyMs + ' ms' };\n    if (!l.receivedAt) v.feed = { cls: 'off', text: 'No live data yet', state: 'waiting' };\n    else {\n      var a = now - l.receivedAt;\n      v.feed = a < 10000 ? { cls: 'ok pulse', text: 'Live, updated ' + age(a) + ' ago', state: 'live' } :\n               a < 60000 ? { cls: 'warn', text: 'Delayed, last update ' + age(a) + ' ago', state: 'delayed' } :\n                           { cls: 'crit', text: 'Stale, last update ' + age(a) + ' ago', state: 'stale' };\n    }\n    var running = l.eventAdvancedAt && (now - l.eventAdvancedAt < 20000);\n    v.event = { time: eventTime(l.lastEventTs), cls: running ? 'ok pulse' : 'off',\n                text: !l.lastEventTs ? '' : (running ? 'replay running' : 'no new events') };\n    v.alarms = p.alarms || { critical: 0, warning: 0, info: 0 };\n    v.ml = ml.trainings ? { cls: 'ok', text: ml.trainings + (ml.trainings === 1 ? ' training' : ' trainings'),\n                            trainedAt: eventTime(ml.trainedAt), k: ml.k,\n                            silhouette: ml.silhouette == null ? '-' : Number(ml.silhouette).toFixed(3) }\n                        : { cls: 'warn', text: 'no training yet' };\n    v.summary = l.summary || null;\n    return v;\n  }\n  function refresh() { scope.v = statusView(scope.msg && scope.msg.payload, Date.now()); }\n  refresh();\n  scope.$watch('msg', refresh);\n  var timer = setInterval(function () { scope.$evalAsync(refresh); }, 1000);\n  scope.$on('$destroy', function () { clearInterval(timer); });\n\n  scope.openAlarms = function () { scope.send({ payload: { tab: 'Live Operations' } }); };\n})(scope);\n</script>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 600,
+    "y": 160,
+    "wires": [
+      [
+        "ui_nav_control"
+      ]
+    ]
+  },
+  {
+    "id": "grp_strip_sys",
+    "type": "ui_group",
+    "name": "Status",
+    "tab": "tab_system",
+    "order": 1,
+    "disp": false,
+    "width": 24,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "tpl_strip_sys",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "grp_strip_sys",
+    "name": "Status bar (sys)",
+    "order": 1,
+    "width": 24,
+    "height": 1,
+    "format": "<div class=\"iot iot-strip\">\n  <div class=\"iot-row\">\n    <span class=\"iot-pill\" title=\"MQTT broker (Mosquitto over TLS) that carries the live data: {{v.broker.text}}\"><span class=\"iot-dot\" ng-class=\"v.broker.cls\"></span>Broker<span class=\"iot-opt\">{{v.broker.text}}</span></span>\n    <span class=\"iot-pill\" title=\"MySQL: {{v.db.text}} ({{v.db.title}})\"><span class=\"iot-dot\" ng-class=\"v.db.cls\"></span>Database<span class=\"iot-opt\">{{v.db.text}}</span></span>\n    <span class=\"iot-pill\" title=\"Live summary published by the processor every 2 s (wall clock): {{v.feed.text}}\"><span class=\"iot-dot\" ng-class=\"v.feed.cls\"></span><span class=\"iot-opt\">{{v.feed.text}}</span><span class=\"iot-compact\">Live feed</span></span>\n    <span class=\"iot-pill\" title=\"Event time: timestamp of the newest stored message (dataset clock, UTC-04:00). It advances while Client 1 replays stage 2. {{v.event.text}}\"><i class=\"fa fa-clock-o\"></i><span class=\"iot-opt2\">Event time</span><b>{{v.event.time}}</b><span class=\"iot-dot\" ng-if=\"v.event.text\" ng-class=\"v.event.cls\"></span><span class=\"iot-muted iot-opt\">{{v.event.text}}</span></span>\n  </div>\n  <div class=\"iot-row\">\n    <span class=\"iot-muted iot-opt\">Active alarms</span>\n    <span class=\"iot-badge crit\" ng-class=\"{zero: !v.alarms.critical}\" ng-click=\"openAlarms()\" title=\"Critical: station empty for more than 1 h, or out of service. Click to open Live Operations.\"><i class=\"fa fa-exclamation-circle\"></i>{{v.alarms.critical}}</span>\n    <span class=\"iot-badge warn\" ng-class=\"{zero: !v.alarms.warning}\" ng-click=\"openAlarms()\" title=\"Warning: station full for more than 1 h. Click to open Live Operations.\"><i class=\"fa fa-exclamation-triangle\"></i>{{v.alarms.warning}}</span>\n    <span class=\"iot-badge info\" ng-class=\"{zero: !v.alarms.info}\" ng-click=\"openAlarms()\" title=\"Info: high demand in the last 3 h, or no departure in 24 h. Click to open Live Operations.\"><i class=\"fa fa-info-circle\"></i>{{v.alarms.info}}</span>\n    <span class=\"iot-pill iot-help\" title=\"System Health: the dashboard's connections, the data stored per stage, and data quality. Rejected messages could not be stored; flagged rows are stored but left out of the analytics (quality filter OK).\"><i class=\"fa fa-question-circle\"></i><span class=\"iot-opt\">Help</span></span>\n  </div>\n</div>\n<script>\n(function (scope) {\n\n  function age(ms) {\n    var s = Math.max(0, Math.round(ms / 1000));\n    if (s < 60) return s + ' s';\n    if (s < 3600) return Math.floor(s / 60) + ' min';\n    return (s / 3600).toFixed(1) + ' h';\n  }\n  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\n  function eventTime(ts) {\n    if (!ts) return '-';\n    var m = String(ts).match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}:\\d{2}(:\\d{2})?)/);\n    return m ? (Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] + ', ' + m[4]) : String(ts);\n  }\n  // Times are server epoch ms, compared with this browser's clock (same host or NTP)\n  function statusView(p, now) {\n    p = p || {};\n    var v = {}, b = p.broker || {}, d = p.db || {}, l = p.live || {}, ml = p.ml || {};\n    v.broker = b.state === 'connected' ? { cls: 'ok', text: 'connected' } :\n               b.state === 'connecting' ? { cls: 'warn', text: 'connecting' } :\n               b.state === 'disconnected' ? { cls: 'crit', text: 'disconnected' } : { cls: 'off', text: 'unknown' };\n    v.broker.since = b.since ? age(now - b.since) : '';\n    if (!d.checkedAt) v.db = { cls: 'off', text: 'not checked yet', title: 'checked every 10 s' };\n    else if (!d.ok) v.db = { cls: 'crit', text: 'error', title: d.error || 'query failed' };\n    else if (now - d.checkedAt > 35000) v.db = { cls: 'warn', text: 'no answer for ' + age(now - d.checkedAt), title: 'last answer ' + age(now - d.checkedAt) + ' ago' };\n    else v.db = { cls: 'ok', text: 'OK, ' + d.latencyMs + ' ms', title: 'last check ' + age(now - d.checkedAt) + ' ago, query time ' + d.latencyMs + ' ms' };\n    if (!l.receivedAt) v.feed = { cls: 'off', text: 'No live data yet', state: 'waiting' };\n    else {\n      var a = now - l.receivedAt;\n      v.feed = a < 10000 ? { cls: 'ok pulse', text: 'Live, updated ' + age(a) + ' ago', state: 'live' } :\n               a < 60000 ? { cls: 'warn', text: 'Delayed, last update ' + age(a) + ' ago', state: 'delayed' } :\n                           { cls: 'crit', text: 'Stale, last update ' + age(a) + ' ago', state: 'stale' };\n    }\n    var running = l.eventAdvancedAt && (now - l.eventAdvancedAt < 20000);\n    v.event = { time: eventTime(l.lastEventTs), cls: running ? 'ok pulse' : 'off',\n                text: !l.lastEventTs ? '' : (running ? 'replay running' : 'no new events') };\n    v.alarms = p.alarms || { critical: 0, warning: 0, info: 0 };\n    v.ml = ml.trainings ? { cls: 'ok', text: ml.trainings + (ml.trainings === 1 ? ' training' : ' trainings'),\n                            trainedAt: eventTime(ml.trainedAt), k: ml.k,\n                            silhouette: ml.silhouette == null ? '-' : Number(ml.silhouette).toFixed(3) }\n                        : { cls: 'warn', text: 'no training yet' };\n    v.summary = l.summary || null;\n    return v;\n  }\n  function refresh() { scope.v = statusView(scope.msg && scope.msg.payload, Date.now()); }\n  refresh();\n  scope.$watch('msg', refresh);\n  var timer = setInterval(function () { scope.$evalAsync(refresh); }, 1000);\n  scope.$on('$destroy', function () { clearInterval(timer); });\n\n  scope.openAlarms = function () { scope.send({ payload: { tab: 'Live Operations' } }); };\n})(scope);\n</script>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 600,
+    "y": 200,
+    "wires": [
+      [
+        "ui_nav_control"
+      ]
+    ]
+  },
+  {
+    "id": "ui_nav_control",
+    "type": "ui_ui_control",
+    "z": "flow_system_id",
+    "name": "Open page (alarm badges)",
+    "events": "change",
+    "x": 870,
+    "y": 180,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "link_in_sys",
+    "type": "link in",
+    "z": "flow_system_id",
+    "name": "from Live Operations",
+    "links": [
+      "link_out_live_sys"
+    ],
+    "x": 125,
+    "y": 140,
+    "wires": [
+      [
+        "fn_sys_state"
+      ]
+    ]
+  },
+  {
+    "id": "fn_sys_state",
+    "type": "function",
+    "z": "flow_system_id",
+    "name": "System state",
+    "func": "// Health of the platform, for the status bar on every page and the System Health page.\n// Inputs: broker status (status node on Live Operations), live_summary, alarm counts, MySQL check.\nvar s = flow.get('sys') || { broker: {}, db: {}, live: {}, ml: {}, alarms: { critical: 0, warning: 0, info: 0 } };\nvar now = Date.now();\nif (msg.status) {\n    var t = String(msg.status.text || '');\n    var state = /disconnected/.test(t) ? 'disconnected' : (/connecting/.test(t) ? 'connecting' :\n        (/connected/.test(t) ? 'connected' : 'unknown'));\n    if (state !== s.broker.state) s.broker = { state: state, since: now };\n} else if (msg.topic === 'db') {\n    s.db = msg.payload;\n    if (msg.payload.ml) s.ml = msg.payload.ml;\n} else if (msg.topic === 'alarms') {\n    s.alarms = msg.payload;\n} else if (msg.payload && msg.payload.last_event_ts !== undefined) {\n    var ev = msg.payload.last_event_ts;\n    var advanced = s.live.lastEventTs === undefined ? s.live.eventAdvancedAt :\n        (ev !== s.live.lastEventTs ? now : s.live.eventAdvancedAt);\n    s.live = { receivedAt: now, lastEventTs: ev, eventAdvancedAt: advanced || null, summary: msg.payload };\n} else {\n    return null;\n}\nflow.set('sys', s);\nreturn { payload: s };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 340,
+    "y": 140,
+    "wires": [
+      [
+        "tpl_strip_live",
+        "tpl_strip_map",
+        "tpl_strip_hist",
+        "tpl_strip_sys",
+        "tpl_sys_services"
+      ]
+    ]
+  },
+  {
+    "id": "status_broker",
+    "type": "status",
+    "z": "flow_s2_id",
+    "name": "Broker connection",
+    "scope": [
+      "mqtt_in_summary_node"
+    ],
+    "x": 170,
+    "y": 620,
+    "wires": [
+      [
+        "link_out_live_sys"
+      ]
+    ]
+  },
+  {
+    "id": "link_out_live_sys",
+    "type": "link out",
+    "z": "flow_s2_id",
+    "name": "to System Health",
+    "mode": "link",
+    "links": [
+      "link_in_sys"
+    ],
+    "x": 885,
+    "y": 620
+  },
+  {
+    "id": "inj_db_health",
+    "type": "inject",
+    "z": "flow_system_id",
+    "name": "MySQL check every 10 s",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "10",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "2",
+    "topic": "",
+    "payload": "{}",
+    "payloadType": "json",
+    "x": 160,
+    "y": 340,
+    "wires": [
+      [
+        "fn_db_health_sql"
+      ]
+    ]
+  },
+  {
+    "id": "fn_db_health_sql",
+    "type": "function",
+    "z": "flow_system_id",
+    "name": "SQL: health + latest training",
+    "func": "msg.topic = \"SELECT DATE_FORMAT(MAX(trained_at), '%Y-%m-%d %H:%i') AS trained_at, \" +\n    \"COUNT(DISTINCT trained_at) AS trainings, \" +\n    \"(SELECT MAX(k) FROM station_clusters WHERE trained_at = (SELECT MAX(trained_at) FROM station_clusters)) AS k, \" +\n    \"(SELECT MAX(silhouette) FROM station_clusters WHERE trained_at = (SELECT MAX(trained_at) FROM station_clusters)) AS silhouette \" +\n    \"FROM station_clusters;\";\nmsg.payload = {};\nmsg.t0 = Date.now();\nreturn msg;\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 400,
+    "y": 340,
+    "wires": [
+      [
+        "sql_db_health"
+      ]
+    ]
+  },
+  {
+    "id": "sql_db_health",
+    "type": "Stackhero-MySQL",
+    "z": "flow_system_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: health",
+    "x": 620,
+    "y": 340,
+    "wires": [
+      [
+        "fn_db_health_ok"
+      ]
+    ]
+  },
+  {
+    "id": "fn_db_health_ok",
+    "type": "function",
+    "z": "flow_system_id",
+    "name": "DB OK",
+    "func": "var r = (Array.isArray(msg.payload) && msg.payload[0]) || {};\nreturn { topic: 'db', payload: { ok: true, latencyMs: Date.now() - (msg.t0 || Date.now()), checkedAt: Date.now(),\n    ml: { trainedAt: r.trained_at, trainings: Number(r.trainings || 0), k: r.k,\n          silhouette: r.silhouette == null ? null : Number(r.silhouette) } } };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 820,
+    "y": 340,
+    "wires": [
+      [
+        "fn_sys_state"
+      ]
+    ]
+  },
+  {
+    "id": "catch_db_health",
+    "type": "catch",
+    "z": "flow_system_id",
+    "name": "MySQL check failed",
+    "scope": [
+      "sql_db_health"
+    ],
+    "uncaught": false,
+    "x": 630,
+    "y": 400,
+    "wires": [
+      [
+        "fn_db_health_err"
+      ]
+    ]
+  },
+  {
+    "id": "fn_db_health_err",
+    "type": "function",
+    "z": "flow_system_id",
+    "name": "DB error",
+    "func": "var e = msg.error || {};\nreturn { topic: 'db', payload: { ok: false, error: String(e.message || e || 'query failed'), checkedAt: Date.now() } };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 820,
+    "y": 400,
+    "wires": [
+      [
+        "fn_sys_state"
+      ]
+    ]
+  },
+  {
+    "id": "grp_sys_services",
+    "type": "ui_group",
+    "name": "Services and connections",
+    "tab": "tab_system",
+    "order": 2,
+    "disp": true,
+    "width": 12,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "grp_sys_ingest",
+    "type": "ui_group",
+    "name": "Stored data per stage",
+    "tab": "tab_system",
+    "order": 3,
+    "disp": true,
+    "width": 12,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "grp_sys_quality",
+    "type": "ui_group",
+    "name": "Data quality flags",
+    "tab": "tab_system",
+    "order": 4,
+    "disp": true,
+    "width": 12,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "grp_sys_rejected",
+    "type": "ui_group",
+    "name": "Rejected messages (dead-letter table)",
+    "tab": "tab_system",
+    "order": 5,
+    "disp": true,
+    "width": 12,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "grp_sys_issues",
+    "type": "ui_group",
+    "name": "Stations with data issues",
+    "tab": "tab_system",
+    "order": 6,
+    "disp": true,
+    "width": 12,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "grp_sys_reporting",
+    "type": "ui_group",
+    "name": "Least recently reporting stations",
+    "tab": "tab_system",
+    "order": 7,
+    "disp": true,
+    "width": 12,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "tpl_sys_services",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "grp_sys_services",
+    "name": "Services",
+    "order": 1,
+    "width": 12,
+    "height": 5,
+    "format": "<div class=\"iot iot-box\">\n<table class=\"iot-table\">\n  <tr><th>Component</th><th>Status</th><th>Details</th></tr>\n  <tr><td><i class=\"fa fa-exchange fa-fw\"></i> MQTT broker</td>\n      <td><span class=\"iot-dot\" ng-class=\"v.broker.cls\"></span> {{v.broker.text}}</td>\n      <td class=\"iot-muted\">mosquitto:1883, TLS with the group CA, topics idc/fc15/internal/#<span ng-if=\"v.broker.since\">; in this state for {{v.broker.since}}</span></td></tr>\n  <tr><td><i class=\"fa fa-database fa-fw\"></i> Database</td>\n      <td><span class=\"iot-dot\" ng-class=\"v.db.cls\"></span> {{v.db.text}}</td>\n      <td class=\"iot-muted\">MySQL over TLS, read-only user, checked every 10 s; {{v.db.title}}</td></tr>\n  <tr><td><i class=\"fa fa-rss fa-fw\"></i> Live feed</td>\n      <td><span class=\"iot-dot\" ng-class=\"v.feed.cls\"></span> {{v.feed.state}}</td>\n      <td class=\"iot-muted\">{{v.feed.text}}; expected every 2 s</td></tr>\n  <tr><td><i class=\"fa fa-clock-o fa-fw\"></i> Event stream</td>\n      <td><span class=\"iot-dot\" ng-class=\"v.event.cls\"></span> {{v.event.text || 'waiting'}}</td>\n      <td class=\"iot-muted\">Newest event {{v.event.time}} (dataset clock, UTC-04:00)</td></tr>\n  <tr><td><i class=\"fa fa-cogs fa-fw\"></i> ML profiles</td>\n      <td><span class=\"iot-dot\" ng-class=\"v.ml.cls\"></span> {{v.ml.text}}</td>\n      <td class=\"iot-muted\"><span ng-if=\"v.ml.trainedAt\">Latest on data up to {{v.ml.trainedAt}}, k = {{v.ml.k}}, silhouette {{v.ml.silhouette}}; </span>retrained every 6 h of event time</td></tr>\n</table>\n<div class=\"iot-stats\" style=\"margin-top:10px;\" ng-if=\"v.summary\">\n  <div class=\"iot-stat\"><div class=\"v\">{{v.summary.active_trips | number}}</div><div class=\"l\">Bikes in use</div></div>\n  <div class=\"iot-stat\"><div class=\"v\">{{v.summary.all_trips | number}}</div><div class=\"l\">Valid trips (OK)</div></div>\n  <div class=\"iot-stat\"><div class=\"v\">{{v.summary.flagged_trips | number}}</div><div class=\"l\">Flagged trips</div></div>\n  <div class=\"iot-stat\"><div class=\"v\">{{v.summary.flagged_status | number}}</div><div class=\"l\">Flagged status rows</div></div>\n  <div class=\"iot-stat\"><div class=\"v\">{{v.summary.rejected_messages | number}}</div><div class=\"l\">Rejected messages</div></div>\n</div>\n</div>\n<script>\n(function (scope) {\n\n  function age(ms) {\n    var s = Math.max(0, Math.round(ms / 1000));\n    if (s < 60) return s + ' s';\n    if (s < 3600) return Math.floor(s / 60) + ' min';\n    return (s / 3600).toFixed(1) + ' h';\n  }\n  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];\n  function eventTime(ts) {\n    if (!ts) return '-';\n    var m = String(ts).match(/^(\\d{4})-(\\d{2})-(\\d{2})[T ](\\d{2}:\\d{2}(:\\d{2})?)/);\n    return m ? (Number(m[3]) + ' ' + MON[Number(m[2]) - 1] + ' ' + m[1] + ', ' + m[4]) : String(ts);\n  }\n  // Times are server epoch ms, compared with this browser's clock (same host or NTP)\n  function statusView(p, now) {\n    p = p || {};\n    var v = {}, b = p.broker || {}, d = p.db || {}, l = p.live || {}, ml = p.ml || {};\n    v.broker = b.state === 'connected' ? { cls: 'ok', text: 'connected' } :\n               b.state === 'connecting' ? { cls: 'warn', text: 'connecting' } :\n               b.state === 'disconnected' ? { cls: 'crit', text: 'disconnected' } : { cls: 'off', text: 'unknown' };\n    v.broker.since = b.since ? age(now - b.since) : '';\n    if (!d.checkedAt) v.db = { cls: 'off', text: 'not checked yet', title: 'checked every 10 s' };\n    else if (!d.ok) v.db = { cls: 'crit', text: 'error', title: d.error || 'query failed' };\n    else if (now - d.checkedAt > 35000) v.db = { cls: 'warn', text: 'no answer for ' + age(now - d.checkedAt), title: 'last answer ' + age(now - d.checkedAt) + ' ago' };\n    else v.db = { cls: 'ok', text: 'OK, ' + d.latencyMs + ' ms', title: 'last check ' + age(now - d.checkedAt) + ' ago, query time ' + d.latencyMs + ' ms' };\n    if (!l.receivedAt) v.feed = { cls: 'off', text: 'No live data yet', state: 'waiting' };\n    else {\n      var a = now - l.receivedAt;\n      v.feed = a < 10000 ? { cls: 'ok pulse', text: 'Live, updated ' + age(a) + ' ago', state: 'live' } :\n               a < 60000 ? { cls: 'warn', text: 'Delayed, last update ' + age(a) + ' ago', state: 'delayed' } :\n                           { cls: 'crit', text: 'Stale, last update ' + age(a) + ' ago', state: 'stale' };\n    }\n    var running = l.eventAdvancedAt && (now - l.eventAdvancedAt < 20000);\n    v.event = { time: eventTime(l.lastEventTs), cls: running ? 'ok pulse' : 'off',\n                text: !l.lastEventTs ? '' : (running ? 'replay running' : 'no new events') };\n    v.alarms = p.alarms || { critical: 0, warning: 0, info: 0 };\n    v.ml = ml.trainings ? { cls: 'ok', text: ml.trainings + (ml.trainings === 1 ? ' training' : ' trainings'),\n                            trainedAt: eventTime(ml.trainedAt), k: ml.k,\n                            silhouette: ml.silhouette == null ? '-' : Number(ml.silhouette).toFixed(3) }\n                        : { cls: 'warn', text: 'no training yet' };\n    v.summary = l.summary || null;\n    return v;\n  }\n  function refresh() { scope.v = statusView(scope.msg && scope.msg.payload, Date.now()); }\n  refresh();\n  scope.$watch('msg', refresh);\n  var timer = setInterval(function () { scope.$evalAsync(refresh); }, 1000);\n  scope.$on('$destroy', function () { clearInterval(timer); });\n\n})(scope);\n</script>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 600,
+    "y": 260,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "inj_sys_queries",
+    "type": "inject",
+    "z": "flow_system_id",
+    "name": "System queries every 30 s",
+    "props": [
+      {
+        "p": "payload"
+      }
+    ],
+    "repeat": "30",
+    "crontab": "",
+    "once": true,
+    "onceDelay": "4",
+    "topic": "",
+    "payload": "{}",
+    "payloadType": "json",
+    "x": 170,
+    "y": 500,
+    "wires": [
+      [
+        "fn_sys_sql"
+      ]
+    ]
+  },
+  {
+    "id": "fn_sys_sql",
+    "type": "function",
+    "z": "flow_system_id",
+    "name": "SQL: system queries",
+    "func": "// Stored rows per stage, data-quality flags, rejected messages, issues per station, last report per station\nvar ingest = \"SELECT 'status' AS kind, source AS k2, COUNT(*) AS n, NULL AS at FROM station_status GROUP BY source \" +\n    \"UNION ALL SELECT 'trips', source, COUNT(*), NULL FROM trips GROUP BY source \" +\n    \"UNION ALL SELECT 'open', NULL, COUNT(*), NULL FROM trips WHERE ended_at IS NULL AND quality_flag IS NULL \" +\n    \"UNION ALL SELECT 'rejected', source, COUNT(*), NULL FROM rejected_messages GROUP BY source \" +\n    \"UNION ALL SELECT 'loaded', dataset, messages, DATE_FORMAT(completed_at, '%Y-%m-%d %H:%i:%s') FROM ingest_log;\";\nvar flags = \"SELECT 'Trips' AS origin, COALESCE(quality_flag, 'IN_PROGRESS') AS flag, COUNT(*) AS n \" +\n    \"FROM trips GROUP BY quality_flag \" +\n    \"UNION ALL SELECT 'Station status', quality_flag, COUNT(*) FROM station_status GROUP BY quality_flag \" +\n    \"ORDER BY origin DESC, n DESC;\";\nvar rejected = \"SELECT reason, COUNT(*) AS n, DATE_FORMAT(MAX(received_at), '%Y-%m-%d %H:%i:%s') AS last_received, \" +\n    \"MAX(detail) AS example FROM rejected_messages GROUP BY reason ORDER BY n DESC;\";\nvar issues = \"SELECT q.station_id, COALESCE(s.name, q.station_id, '(no station)') AS name, q.origin, q.issue, \" +\n    \"q.occurrences, DATE_FORMAT(q.last_seen, '%Y-%m-%d %H:%i') AS last_seen \" +\n    \"FROM v_data_quality q LEFT JOIN stations s ON s.station_id = q.station_id \" +\n    \"ORDER BY q.occurrences DESC LIMIT 300;\";\nvar reporting = \"SELECT s.station_id, s.name, COUNT(st.id) AS msgs, DATE_FORMAT(MAX(st.ts), '%Y-%m-%d %H:%i') AS last_ts, \" +\n    \"TIMESTAMPDIFF(MINUTE, MAX(st.ts), (SELECT MAX(ts) FROM station_status)) AS silent_min \" +\n    \"FROM stations s LEFT JOIN station_status st ON st.station_id = s.station_id \" +\n    \"GROUP BY s.station_id, s.name ORDER BY silent_min IS NULL DESC, silent_min DESC LIMIT 12;\";\nreturn [{ topic: ingest, payload: [] }, { topic: flags, payload: [] }, { topic: rejected, payload: [] },\n        { topic: issues, payload: [] }, { topic: reporting, payload: [] }];\n",
+    "outputs": 5,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 390,
+    "y": 500,
+    "wires": [
+      [
+        "sql_sys_ingest"
+      ],
+      [
+        "sql_sys_flags"
+      ],
+      [
+        "sql_sys_rejected"
+      ],
+      [
+        "sql_sys_issues"
+      ],
+      [
+        "sql_sys_reporting"
+      ]
+    ]
+  },
+  {
+    "id": "sql_sys_ingest",
+    "type": "Stackhero-MySQL",
+    "z": "flow_system_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: stored data",
+    "x": 630,
+    "y": 460,
+    "wires": [
+      [
+        "fn_sys_ingest"
+      ]
+    ]
+  },
+  {
+    "id": "sql_sys_flags",
+    "type": "Stackhero-MySQL",
+    "z": "flow_system_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: quality flags",
+    "x": 630,
+    "y": 500,
+    "wires": [
+      [
+        "fn_sys_flags"
+      ]
+    ]
+  },
+  {
+    "id": "sql_sys_rejected",
+    "type": "Stackhero-MySQL",
+    "z": "flow_system_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: rejected",
+    "x": 630,
+    "y": 540,
+    "wires": [
+      [
+        "fn_sys_rejected"
+      ]
+    ]
+  },
+  {
+    "id": "sql_sys_issues",
+    "type": "Stackhero-MySQL",
+    "z": "flow_system_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: issues per station",
+    "x": 630,
+    "y": 580,
+    "wires": [
+      [
+        "fn_sys_issues"
+      ]
+    ]
+  },
+  {
+    "id": "sql_sys_reporting",
+    "type": "Stackhero-MySQL",
+    "z": "flow_system_id",
+    "server": "mysql_bikesharing_db",
+    "name": "MySQL: last report",
+    "x": 630,
+    "y": 620,
+    "wires": [
+      [
+        "fn_sys_reporting"
+      ]
+    ]
+  },
+  {
+    "id": "fn_sys_ingest",
+    "type": "function",
+    "z": "flow_system_id",
+    "name": "Format stored data",
+    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar t = { status: {}, trips: {}, rejected: {} }, loaded = [], open = 0;\nrows.forEach(function(r) {\n    if (r.kind === 'loaded') loaded.push({ dataset: r.k2, messages: Number(r.n), at: r.at });\n    else if (r.kind === 'open') open = Number(r.n);\n    else if (t[r.kind]) t[r.kind][r.k2 || 'none'] = Number(r.n);\n});\nfunction row(label, o, hint) {\n    var s1 = o.stage1 || 0, s2 = o.mqtt || 0;\n    return { label: label, s1: s1, s2: s2, total: s1 + s2, hint: hint };\n}\nreturn { payload: {\n    rows: [\n        row('Station status rows', t.status, 'One row per station_status message (sent when the state changes)'),\n        row('Trips completed', t.trips, 'Trips whose trip_ended message was received'),\n        row('Rejected messages', t.rejected, 'Messages that could not be stored in their table')\n    ],\n    noEnd: t.trips.none || 0, open: open, loaded: loaded\n} };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 850,
+    "y": 460,
+    "wires": [
+      [
+        "tpl_sys_ingest"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_sys_ingest",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "grp_sys_ingest",
+    "name": "Stored data",
+    "order": 1,
+    "width": 12,
+    "height": 5,
+    "format": "<div class=\"iot iot-box\">\n<table class=\"iot-table\" ng-if=\"msg.payload\">\n  <tr><th>Stored</th><th class=\"num\">Stage 1 (file)</th><th class=\"num\">Stage 2 (MQTT)</th><th class=\"num\">Total</th></tr>\n  <tr ng-repeat=\"r in msg.payload.rows\"><td title=\"{{r.hint}}\">{{r.label}}</td><td class=\"num\">{{r.s1 | number}}</td>\n      <td class=\"num\">{{r.s2 | number}}</td><td class=\"num\"><b>{{r.total | number}}</b></td></tr>\n</table>\n<div ng-if=\"msg.payload\" style=\"margin-top:8px; line-height:20px;\">\n  <div><span class=\"iot-muted\">Trips without an end message:</span> {{msg.payload.noEnd | number}}\n       <span class=\"iot-muted\">({{msg.payload.open | number}} still in progress; the others were closed as NEVER_ENDED after 3 h)</span></div>\n  <div ng-repeat=\"l in msg.payload.loaded\"><i class=\"fa fa-check-circle\" style=\"color:#2ecc71;\"></i>\n       {{l.dataset}} <span class=\"iot-muted\">loaded completely: {{l.messages | number}} messages, at {{l.at}} UTC</span></div>\n  <div ng-if=\"!msg.payload.loaded.length\" style=\"color:#f5b041;\"><i class=\"fa fa-hourglass-half\"></i> Stage 1 file not loaded yet</div>\n</div>\n<div class=\"iot-empty\" ng-if=\"!msg.payload\">Waiting for the database...</div>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 1080,
+    "y": 460,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "fn_sys_flags",
+    "type": "function",
+    "z": "flow_system_id",
+    "name": "Format quality flags",
+    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar groups = {}, order = [];\nrows.forEach(function(r) {\n    if (!groups[r.origin]) { groups[r.origin] = []; order.push(r.origin); }\n    groups[r.origin].push({ flag: r.flag, n: Number(r.n) });\n});\nreturn { payload: order.map(function(o) {\n    var list = groups[o];\n    var total = list.reduce(function(a, x) { return a + x.n; }, 0);\n    list.forEach(function(x) { x.pct = total ? Math.round(1000 * x.n / total) / 10 : 0; });\n    return { origin: o, total: total, flags: list };\n}) };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 850,
+    "y": 500,
+    "wires": [
+      [
+        "tpl_sys_flags"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_sys_flags",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "grp_sys_quality",
+    "name": "Quality flags",
+    "order": 1,
+    "width": 12,
+    "height": 8,
+    "format": "<div class=\"iot iot-box\">\n  <div ng-repeat=\"g in msg.payload\" style=\"margin-bottom:8px;\">\n    <div style=\"margin-bottom:2px;\"><b>{{g.origin}}</b> <span class=\"iot-muted\">{{g.total | number}} rows</span></div>\n    <table class=\"iot-table\">\n      <tr ng-repeat=\"f in g.flags\">\n        <td style=\"width:150px; white-space:nowrap;\"><span class=\"iot-dot\" ng-class=\"cls(f.flag)\"></span> {{f.flag}}</td>\n        <td class=\"num\" style=\"width:60px;\">{{f.n | number}}</td>\n        <td class=\"num\" style=\"width:50px;\">{{f.pct}}%</td>\n        <td style=\"width:70px;\"><div style=\"height:6px; background:#2a2a2a; border-radius:3px; margin-top:5px;\">\n          <div ng-style=\"{width: f.pct + '%', background: colour(f.flag)}\" style=\"height:6px; border-radius:3px;\"></div></div></td>\n        <td class=\"iot-muted\">{{help[f.flag]}}</td>\n      </tr>\n    </table>\n  </div>\n  <div class=\"iot-empty\" ng-if=\"!msg.payload\">Waiting for the database...</div>\n</div>\n<script>\n(function (scope) {\n  scope.help = {\n    OK: 'valid: used by the analytics', IN_PROGRESS: 'started, not ended yet (bike in use)',\n    MISSING_END: 'no end station', MISSING_START: 'no start station',\n    INVALID_DURATION: 'duration not positive or not equal to end - start', OUT_OF_AREA: 'starts or ends outside the 83 stations',\n    OUTLIER_SHORT: 'shorter than 60 s (false start)', OUTLIER_LONG: 'longer than 3 h', NEVER_ENDED: 'no end 3 h after the start',\n    NEGATIVE_COUNT: 'a negative count', EBIKES_GT_BIKES: 'more e-bikes than bikes', OVER_CAPACITY: 'more bikes and docks than the capacity'\n  };\n  scope.cls = function (f) { return f === 'OK' ? 'ok' : (f === 'IN_PROGRESS' ? 'info' : 'warn'); };\n  scope.colour = function (f) { return f === 'OK' ? '#2ecc71' : (f === 'IN_PROGRESS' ? '#3498db' : '#f39c12'); };\n})(scope);\n</script>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 1080,
+    "y": 500,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "fn_sys_rejected",
+    "type": "function",
+    "z": "flow_system_id",
+    "name": "Format rejected",
+    "func": "return { payload: (Array.isArray(msg.payload) ? msg.payload : []).map(function(r) {\n    return { reason: r.reason, n: Number(r.n), last: r.last_received, example: r.example ? String(r.example) : '' };\n}) };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 850,
+    "y": 540,
+    "wires": [
+      [
+        "tpl_sys_rejected"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_sys_rejected",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "grp_sys_rejected",
+    "name": "Rejected messages",
+    "order": 1,
+    "width": 12,
+    "height": 4,
+    "format": "<div class=\"iot iot-box\">\n  <table class=\"iot-table\" ng-if=\"msg.payload.length\">\n    <tr><th>Reason</th><th class=\"num\">Messages</th><th>Last received (UTC)</th><th>Example</th></tr>\n    <tr ng-repeat=\"r in msg.payload\"><td title=\"{{help[r.reason]}}\"><span class=\"iot-dot crit\"></span> {{r.reason}}</td>\n      <td class=\"num\">{{r.n | number}}</td><td>{{r.last}}</td>\n      <td class=\"iot-muted\" style=\"max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;\" title=\"{{r.example}}\">{{r.example}}</td></tr>\n  </table>\n  <div class=\"iot-empty\" ng-if=\"msg.payload && !msg.payload.length\"><i class=\"fa fa-check-circle\" style=\"color:#2ecc71;\"></i> No rejected messages: every message received could be stored.</div>\n  <div class=\"iot-empty\" ng-if=\"!msg.payload\">Waiting for the database...</div>\n  <div class=\"iot-muted\" style=\"margin-top:6px;\">Kept in the rejected_messages table with the raw payload and the reason, for audit and replay.</div>\n</div>\n<script>\n(function (scope) {\n  scope.help = {\n    OVERSIZE: 'payload too large', INVALID_JSON: 'not valid JSON', NOT_AN_OBJECT: 'JSON is not an object',\n    UNKNOWN_TYPE: 'unknown message type', MISSING_FIELD: 'a required field is missing', INVALID_VALUE: 'a field has an invalid value',\n    UNKNOWN_STATION: 'station is not one of the 83 reference stations', TOPIC_MISMATCH: 'the topic does not match the payload',\n    DB_REJECTED: 'the database refused the row'\n  };\n})(scope);\n</script>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 1080,
+    "y": 540,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "fn_sys_issues",
+    "type": "function",
+    "z": "flow_system_id",
+    "name": "Format issues",
+    "func": "return { payload: (Array.isArray(msg.payload) ? msg.payload : []).map(function(r) {\n    return { id: r.station_id, name: r.name, origin: r.origin, issue: r.issue, n: Number(r.occurrences), last: r.last_seen };\n}) };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 850,
+    "y": 580,
+    "wires": [
+      [
+        "tpl_sys_issues"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_sys_issues",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "grp_sys_issues",
+    "name": "Issues per station",
+    "order": 1,
+    "width": 12,
+    "height": 8,
+    "format": "<div class=\"iot iot-box\">\n  <div class=\"iot-row\" style=\"margin-bottom:6px;\">\n    <input type=\"search\" class=\"iot-input\" placeholder=\"Search station or issue\" ng-model=\"ui.q\" style=\"width:200px;\">\n    <span class=\"iot-muted\">{{(msg.payload | filter:ui.q).length}} rows. Which stations (sensors) send suspicious data; trips count for their start station.</span>\n  </div>\n  <div style=\"max-height:330px; overflow:auto;\">\n    <table class=\"iot-table\" ng-if=\"msg.payload.length\">\n      <tr><th>Station</th><th>Source</th><th>Issue</th><th class=\"num\">Count</th><th>Last seen (event time)</th></tr>\n      <tr ng-repeat=\"r in msg.payload | filter:ui.q\"><td>{{r.name}}</td><td class=\"iot-muted\">{{r.origin}}</td>\n        <td><span class=\"iot-dot\" ng-class=\"r.origin === 'rejected_messages' ? 'crit' : 'warn'\"></span> {{r.issue}}</td>\n        <td class=\"num\">{{r.n | number}}</td><td>{{r.last}}</td></tr>\n    </table>\n    <div class=\"iot-empty\" ng-if=\"msg.payload && !msg.payload.length\"><i class=\"fa fa-check-circle\" style=\"color:#2ecc71;\"></i> No station has data issues.</div>\n    <div class=\"iot-empty\" ng-if=\"!msg.payload\">Waiting for the database...</div>\n  </div>\n</div>\n<script>\n(function (scope) { scope.ui = scope.ui || { q: '' }; })(scope);\n</script>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 1080,
+    "y": 580,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "fn_sys_reporting",
+    "type": "function",
+    "z": "flow_system_id",
+    "name": "Format last report",
+    "func": "function dur(m) {\n    if (m == null) return 'never reported';\n    m = Number(m);\n    return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + ('0' + (m % 60)).slice(-2) + ' min';\n}\nreturn { payload: (Array.isArray(msg.payload) ? msg.payload : []).map(function(r) {\n    return { id: r.station_id, name: r.name, msgs: Number(r.msgs), last: r.last_ts, silentMin: r.silent_min == null ? null : Number(r.silent_min),\n             silent: dur(r.silent_min) };\n}) };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 850,
+    "y": 620,
+    "wires": [
+      [
+        "tpl_sys_reporting"
+      ]
+    ]
+  },
+  {
+    "id": "tpl_sys_reporting",
+    "type": "ui_template",
+    "z": "flow_system_id",
+    "group": "grp_sys_reporting",
+    "name": "Last report",
+    "order": 1,
+    "width": 12,
+    "height": 8,
+    "format": "<div class=\"iot iot-box\">\n  <div class=\"iot-muted\" style=\"margin-bottom:6px;\">Stations report only when their state changes, so silence is normal at night or at quiet\n    stations. A long silence at a busy station can point to a stuck sensor (amber from 6 h).</div>\n  <table class=\"iot-table\" ng-if=\"msg.payload.length\">\n    <tr><th>Station</th><th class=\"num\">Status messages</th><th>Last report (event time)</th><th class=\"num\">Silent for</th></tr>\n    <tr ng-repeat=\"r in msg.payload\"><td>{{r.name}} <span class=\"iot-muted\">{{r.id}}</span></td><td class=\"num\">{{r.msgs | number}}</td>\n      <td>{{r.last || '-'}}</td>\n      <td class=\"num\" ng-style=\"{color: (r.silentMin === null || r.silentMin >= 360) ? '#f5b041' : ''}\">{{r.silent}}</td></tr>\n  </table>\n  <div class=\"iot-empty\" ng-if=\"!msg.payload\">Waiting for the database...</div>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 1080,
+    "y": 620,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "grp_live_map",
+    "type": "ui_group",
+    "name": "Live station map (colour = current state)",
+    "tab": "tab_live",
+    "order": 5,
+    "disp": true,
+    "width": 12,
+    "collapse": false,
+    "className": ""
+  },
+  {
+    "id": "worldmap_status",
+    "type": "worldmap",
+    "z": "flow_s2_id",
+    "name": "Live Status Map",
+    "lat": "40.7300",
+    "lon": "-74.0500",
+    "zoom": "13",
+    "layer": "OSM",
+    "cluster": "",
+    "maxage": "",
+    "usermenu": "show",
+    "layers": "show",
+    "panit": "false",
+    "panlock": "false",
+    "zoomlock": "false",
+    "hiderightclick": "true",
+    "coords": "none",
+    "showgrid": "false",
+    "showruler": "false",
+    "allowFileDrop": "false",
+    "path": "/statusmap",
+    "overwriteFile": "false",
+    "x": 660,
+    "y": 560,
+    "wires": []
+  },
+  {
+    "id": "fn_status_marker",
+    "type": "function",
+    "z": "flow_s2_id",
+    "name": "Status marker",
+    "func": "// One marker per station on the live map, coloured by its current state (same colours as the tiles).\nvar s = msg.payload;\nif (!s || !s.station_id || s.lat == null || s.lon == null) return null;\nfunction on(v) { return v == null ? true : Boolean(Number(v)); }\nvar oos = !(on(s.is_installed) && on(s.is_renting) && on(s.is_returning));\nvar state = oos ? 'Out of service' : (s.num_bikes_available === 0 ? 'Empty' : (s.num_docks_available === 0 ? 'Full' : 'Normal'));\nvar colour = { 'Empty': '#e74c3c', 'Full': '#f39c12', 'Normal': '#2ecc71', 'Out of service': '#95a5a6' }[state];\nvar flagged = s.quality_flag && s.quality_flag !== 'OK';\nreturn { payload: {\n    name: s.name || s.station_id, lat: s.lat, lon: s.lon, layer: state,\n    icon: 'fa-bicycle', iconColor: flagged ? '#000000' : colour,\n    station_id: s.station_id,\n    state: state + (flagged ? ' (data flagged: ' + s.quality_flag + ')' : ''),\n    bikes: s.num_bikes_available + ' (' + s.num_ebikes_available + ' e-bikes)',\n    docks: s.num_docks_available + ' free of ' + s.capacity,\n    occupancy: Math.round(100 * s.num_bikes_available / Math.max(1, s.capacity)) + '%',\n    disabled: s.num_bikes_disabled + ' bikes, ' + s.num_docks_disabled + ' docks',\n    updated: String(s.ts).replace('T', ' ') + ' (event time)'\n} };\n",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 420,
+    "y": 560,
+    "wires": [
+      [
+        "worldmap_status"
+      ]
+    ]
+  },
+  {
+    "id": "w_live_map_frame",
+    "type": "ui_template",
+    "z": "flow_s2_id",
+    "group": "grp_live_map",
+    "name": "Live map embed",
+    "order": 1,
+    "width": 12,
+    "height": 9,
+    "format": "<div class=\"iot iot-row\" style=\"gap:12px; margin-bottom:4px;\">\n  <span><span class=\"iot-dot ok\"></span> Normal</span>\n  <span><span class=\"iot-dot crit\"></span> Empty</span>\n  <span><span class=\"iot-dot warn\"></span> Full</span>\n  <span><span class=\"iot-dot off\"></span> Out of service</span>\n  <span><span class=\"iot-dot flag\"></span> Data flagged</span>\n  <span class=\"iot-muted iot-opt\" style=\"margin-left:auto;\">Layer button (top right): show only some states</span>\n</div>\n<div style=\"width:100%; height:442px; border-radius:4px; overflow:hidden; border:1px solid #333;\">\n  <iframe src=\"/statusmap\" style=\"width:100%; height:100%; border:none;\"></iframe>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": false,
+    "templateScope": "local",
+    "className": "",
+    "x": 180,
+    "y": 680,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "tpl_map_legend",
+    "type": "ui_template",
+    "z": "flow_clusters_id",
+    "group": "grp_map_main",
+    "name": "Map legend",
+    "order": 1,
+    "width": 14,
+    "height": 2,
+    "format": "<div class=\"iot iot-row iot-box\" style=\"gap:6px 14px; align-content:center;\">\n  <span class=\"iot-row\" style=\"gap:5px;\" ng-repeat=\"p in msg.payload.profiles\">\n    <span class=\"iot-swatch\" ng-style=\"{background: p.colour}\"></span><b>Profile {{p.cluster}}</b>\n    <span class=\"iot-muted\">{{p.tags}} ({{p.n}})</span></span>\n  <span class=\"iot-row\" style=\"gap:5px;\"><span class=\"iot-swatch\" style=\"background:#000; box-shadow:inset 0 0 0 1px #9aa7b0;\"></span><span class=\"iot-muted\">flagged data</span></span>\n  <span class=\"iot-row\" style=\"gap:5px;\"><span class=\"iot-swatch\" style=\"background:#888;\"></span><span class=\"iot-muted\">no profile yet</span></span>\n  <span class=\"iot-muted\" ng-if=\"!msg.payload\">Waiting for the first training...</span>\n</div>",
+    "storeOutMessages": false,
+    "fwdInMessages": false,
+    "resendOnRefresh": true,
+    "templateScope": "local",
+    "className": "",
+    "x": 1100,
+    "y": 220,
     "wires": [
       []
     ]
