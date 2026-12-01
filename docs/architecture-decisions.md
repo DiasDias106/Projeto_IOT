@@ -389,6 +389,12 @@ and 18 (0.138, 0.49); 18,132 profiled trips in six profiles (silhouette 0.23). T
 the saved models give the same labels after loading, and that a 7-day window ending in stage 2
 still has all four usage profiles with at least 5 stations each.
 
+Other values of k on stage 1 (`ml/tools/k_choice.py`, table in [ml/README.md](../ml/README.md#choice-of-k)):
+for usage, k = 3 has the best silhouette (0.27) but puts 16 of the 17 Commuter destinations in the
+Busy residential cluster; k = 5 and 6 keep those two profiles and only split Leisure and Low-use
+into small groups of 4 to 8 stations, with a stability close to k = 4 (0.66 and 0.64 against 0.60).
+For operation, the stability stays between 0.39 and 0.44 for k = 2 to 5. We keep the notebook values.
+
 On the platform (fresh database, stage 2 replayed at `--speed 1200`): the training takes about 11 s
 (models and first assignment, which profiles the 18,579 stage 1 trips) and each assignment 1 to 2 s.
 11 assignments ran, one every 6 h of event time. The usage profiles stayed between 35 and 38 stations

@@ -44,6 +44,7 @@ with the range of daily shares seen in stage 1 for the same day type (weekday or
 | `app/service.py` | 04 | training, assignment, drift check, writes to MySQL |
 | `app/anomalies.py` | | Isolation Forest |
 | `app/main.py` | | Flask API over HTTPS |
+| `tools/k_choice.py` | 02 | other values of k on stage 1 (not part of the service, see below) |
 
 ## API
 
@@ -59,6 +60,37 @@ One training or assignment runs at a time; a second request gets 409. From the h
 
 ```bash
 docker compose exec ml python -c "import json,ssl,urllib.request; print(json.dumps(json.load(urllib.request.urlopen('https://ml:5000/models', context=ssl.create_default_context(cafile='/certs/ca.crt'))), indent=1))"
+```
+
+## Choice of k
+
+As the course suggests, we tried other values of k on the stage 1 data and compared the resulting
+profiles (`ml/tools/k_choice.py`, same features, scaling and seed as notebook 02):
+
+| Model | k | Silhouette | Stability (ARI) | Cluster sizes |
+|---|---|---|---|---|
+| usage | 3 | 0.270 | 0.58 | 51, 16, 16 |
+| usage | **4** | 0.204 | 0.60 | 37, 17, 15, 14 |
+| usage | 5 | 0.212 | 0.66 | 33, 19, 19, 8, 4 |
+| usage | 6 | 0.218 | 0.64 | 34, 16, 15, 8, 5, 5 |
+| operation | 2 | 0.223 | 0.43 | 42, 41 |
+| operation | **3** | 0.219 | 0.42 | 42, 24, 17 |
+| operation | 4 | 0.194 | 0.39 | 29, 25, 15, 14 |
+| operation | 5 | 0.214 | 0.44 | 27, 26, 18, 9, 3 |
+
+- Usage, k = 3: the best silhouette, but 16 of the 17 Commuter destinations fall in the same cluster
+  as the Busy residential stations, so the profile that matters most for rebalancing is lost.
+- Usage, k = 5 or 6: Busy residential and Commuter destination barely change (33 of 37 and 17 of 17
+  stay together at k = 5). Only Leisure and Low-use are reorganised, and the new small groups (4 to
+  8 stations) hold the least used stations and a few atypical ones, such as Liberty Light Rail and
+  Grant Ave & MLK Dr, which the Isolation Forest already flags. The stability rises only a little.
+  We keep k = 4.
+- Operation: the stability stays between 0.39 and 0.44 for any k from 2 to 5, and k = 3 is the
+  smallest k that isolates both the often-empty and the often-full stations. We keep k = 3.
+
+```bash
+docker compose run --rm --no-deps -v "$PWD/ml/tools:/srv/tools:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" \
+  ml python tools/k_choice.py
 ```
 
 ## Tests
