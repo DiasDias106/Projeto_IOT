@@ -75,17 +75,35 @@ CREATE TABLE IF NOT EXISTS trips (
     KEY idx_trips_source_flag (source, quality_flag)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- One set of rows per training. trained_at in the key keeps the history of the profiles.
+-- Station profiles (ml/README.md). One set of rows per assignment of the stations to the saved
+-- profiles (every PROFILE_UPDATE_HOURS of event time, over the last 7 days). trained_at in the key
+-- keeps the history of the profiles.
 CREATE TABLE IF NOT EXISTS station_clusters (
-    station_id   VARCHAR(16) NOT NULL,
-    trained_at   DATETIME    NOT NULL,                   -- event time of the data used in the training
-    cluster      TINYINT     NOT NULL,
-    k            TINYINT     NOT NULL,
-    silhouette   DOUBLE      NULL,
-    features     JSON        NULL,                       -- feature values used, for the dashboard
+    station_id      VARCHAR(16) NOT NULL,
+    trained_at      DATETIME    NOT NULL,                -- event time of the assignment (end of its 7-day window)
+    cluster         TINYINT     NOT NULL,                -- usage profile id, 0 = least used
+    k               TINYINT     NOT NULL,                -- number of usage profiles
+    silhouette      DOUBLE      NULL,                    -- of the usage profiles on this window
+    profile         VARCHAR(32) NULL,                    -- usage profile (e.g. Commuter destination)
+    oper_profile    VARCHAR(32) NULL,                    -- operation profile (Often empty, Balanced, Often full)
+    rhythm_profile  VARCHAR(32) NULL,                    -- weekday rhythm (Morning origin, Morning destination, All-day mix)
+    model_at        DATETIME    NULL,                    -- end of the training data of the saved models
+    features        JSON        NULL,                    -- feature values used, anomaly score, for the dashboard
     PRIMARY KEY (station_id, trained_at),
     KEY idx_clusters_trained (trained_at),
     CONSTRAINT fk_clusters_station FOREIGN KEY (station_id) REFERENCES stations (station_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Trip profiles (ml/README.md): one row per completed trip, written once by the ML service.
+-- profile is NULL for trips that are not profiled (under 1 min, over 3 h or without a distance).
+CREATE TABLE IF NOT EXISTS trip_profiles (
+    trip_id     VARCHAR(32) NOT NULL,
+    profile_id  TINYINT     NULL,                        -- position in the list of trip profiles
+    profile     VARCHAR(32) NULL,                        -- e.g. Short e-bike hop
+    model_at    DATETIME    NOT NULL,                    -- end of the training data of the saved model
+    PRIMARY KEY (trip_id),
+    KEY idx_trip_profiles_profile (profile),
+    CONSTRAINT fk_trip_profiles_trip FOREIGN KEY (trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Dead-letter table: messages that cannot be stored in their own table (processor/PLAN.md, section 3).

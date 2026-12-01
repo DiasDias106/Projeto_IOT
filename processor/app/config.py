@@ -26,7 +26,7 @@ class Config:
     db_user: str
     db_password: str
     ml_url: str
-    retrain_every_hours: int
+    profile_update_hours: int
     summary_interval_s: float
     dataset_dir: str
     worker_threads: int
@@ -48,7 +48,7 @@ class Config:
             db_user=_env("DB_USER"),
             db_password=_env("DB_PASSWORD"),
             ml_url=_env("ML_URL", "https://ml:5000"),
-            retrain_every_hours=int(_env("RETRAIN_EVERY_HOURS", "6")),
+            profile_update_hours=int(_env("PROFILE_UPDATE_HOURS", "6")),
             summary_interval_s=float(_env("SUMMARY_INTERVAL_S", "2")),
             dataset_dir=_env("DATASET_DIR", "/dataset"),
             worker_threads=max(1, int(_env("WORKER_THREADS", "2"))),

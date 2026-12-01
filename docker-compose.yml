@@ -71,10 +71,12 @@ services:
       CA_CERT: /certs/ca.crt
       TLS_CERT: /certs/server.crt
       TLS_KEY: /certs/server.key
+      MODEL_DIR: /srv/models
     volumes:
       - ./certs/ca.crt:/certs/ca.crt:ro
       - ./certs/ml.crt:/certs/server.crt:ro
       - ./certs/ml.key:/certs/server.key:ro
+      - ml_models:/srv/models            # saved profile models (joblib), kept across restarts
     depends_on:
       db:
         condition: service_healthy
@@ -100,7 +102,7 @@ services:
       DB_USER: ${DB_PROCESSOR_USER}
       DB_PASSWORD: ${DB_PROCESSOR_PASSWORD}
       ML_URL: ${ML_URL}
-      RETRAIN_EVERY_HOURS: ${RETRAIN_EVERY_HOURS}
+      PROFILE_UPDATE_HOURS: ${PROFILE_UPDATE_HOURS:-6}
       SUMMARY_INTERVAL_S: ${SUMMARY_INTERVAL_S}
       WORKER_THREADS: ${WORKER_THREADS:-2}
       WRITER_BATCH_SIZE: ${WRITER_BATCH_SIZE:-500}
@@ -149,3 +151,4 @@ services:
 volumes:
   mosquitto_data:
   db_data:
+  ml_models:

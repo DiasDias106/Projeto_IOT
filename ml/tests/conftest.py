@@ -1,0 +1,58 @@
+"""Fixtures: the offline dataset read from the JSON files, in the shape the database returns.
+
+Run from ml/:  python -m pytest -q
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from app import data, station_profiles, trip_profiles
+
+DATASET = Path(__file__).resolve().parents[2] / "dataset-IdC-2627"
+STAGE1_WINDOW = data.Window(datetime(2024, 3, 13), datetime(2024, 3, 20))
+
+
+def read_stage(path: Path):
+    """(raw trips, status rows) with the columns of the trips and station_status tables."""
+    events = pd.read_json(path, lines=True, dtype=False, convert_dates=False)
+    ended = events[events["type"] == "trip_ended"].rename(columns={"ride_id": "trip_id"})
+    trips = ended[list(data.TRIP_COLUMNS)].copy()
+    for col in ("started_at", "ended_at"):
+        trips[col] = pd.to_datetime(trips[col].str[:19])      # local time, offset dropped (as stored)
+    status = events[events["type"] == "station_status"][
+        ["seq", "station_id", "ts", *data.STATUS_COLUMNS]].copy()
+    status["ts"] = pd.to_datetime(status["ts"].str[:19])
+    return trips, status
+
+
+@pytest.fixture(scope="session")
+def stations() -> pd.DataFrame:
+    st = pd.DataFrame(json.load(open(DATASET / "stations.json")))
+    return st.set_index("station_id")[["name", "city", "lat", "lon", "capacity"]].sort_index()
+
+
+@pytest.fixture(scope="session")
+def stage1(stations) -> data.Tables:
+    trips, status = read_stage(DATASET / "stage1_offline.jsonl")
+    return data.Tables(stations, data.prepare_trips(trips, stations),
+                       data.prepare_intervals(status, STAGE1_WINDOW), STAGE1_WINDOW)
+
+
+@pytest.fixture(scope="session")
+def stage1_features(stage1):
+    return station_profiles.station_features(stage1)
+
+
+@pytest.fixture(scope="session")
+def station_models(stage1_features):
+    return station_profiles.fit(*stage1_features, stability_boots=20)
+
+
+@pytest.fixture(scope="session")
+def trip_model(stage1):
+    return trip_profiles.fit(stage1.trips)

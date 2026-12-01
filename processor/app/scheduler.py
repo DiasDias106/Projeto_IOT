@@ -1,8 +1,10 @@
 """T4 Scheduler (PLAN.md, sections 1 and 6).
 
 Every SUMMARY_INTERVAL_S (wall clock): publishes idc/fc15/internal/live_summary.
-Every RETRAIN_EVERY_HOURS of event time (newest stored ts): asks the ML service to retrain.
-Training runs in a short-lived thread, one at a time, so T1 to T3 are never blocked.
+Every PROFILE_UPDATE_HOURS of event time (newest stored ts): asks the ML service to assign the
+stations and the new trips to the saved profiles (POST /assign). The profiles are trained once,
+on stage 1, at start-up (POST /train, see main.py).
+ML requests run in a short-lived thread, one at a time, so T1 to T3 are never blocked.
 """
 from __future__ import annotations
 
@@ -28,8 +30,8 @@ class Scheduler(threading.Thread):
         self.counters = counters
         self.mqtt = mqtt_client
         self.stop_event = stop
-        self.last_train_event_ts: datetime | None = None
-        self._training = threading.Lock()
+        self.last_update_event_ts: datetime | None = None
+        self._ml_busy = threading.Lock()
 
     def publish_summary(self) -> None:
         if not self.mqtt.is_connected():
@@ -40,40 +42,46 @@ class Scheduler(threading.Thread):
         data["updated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
         self.mqtt.publish(self.cfg.topic_live_summary, json.dumps(data), qos=0)
 
-    def trigger_training(self, reason: str, event_ts: datetime | None = None) -> bool:
-        """Start a training in the background. False if one is already running.
+    def _request(self, what: str, call, reason: str, event_ts: datetime | None) -> bool:
+        """Runs one ML request in the background. False if one is already running.
 
-        event_ts: event time the training covers (the next one is due RETRAIN_EVERY_HOURS later).
+        event_ts: event time the request covers (the next update is due PROFILE_UPDATE_HOURS later).
         """
-        if not self._training.acquire(blocking=False):
-            log.info("training already running; skipped (%s)", reason)
+        if not self._ml_busy.acquire(blocking=False):
+            log.info("ML request already running; %s skipped (%s)", what, reason)
             return False
-        self.last_train_event_ts = event_ts or self.counters.last_event_ts
+        self.last_update_event_ts = event_ts or self.counters.last_event_ts
 
         def run() -> None:
             try:
-                log.info("requesting ML training (%s)", reason)
-                ml_client.request_training(self.cfg)
+                log.info("requesting ML %s (%s)", what, reason)
+                call(self.cfg)
             finally:
-                self._training.release()
+                self._ml_busy.release()
 
-        threading.Thread(target=run, name="T4-training", daemon=True).start()
+        threading.Thread(target=run, name="T4-ml", daemon=True).start()
         return True
 
-    def maybe_retrain(self) -> None:
+    def trigger_training(self, reason: str, event_ts: datetime | None = None) -> bool:
+        return self._request("training", ml_client.request_training, reason, event_ts)
+
+    def trigger_update(self, reason: str) -> bool:
+        return self._request("profile update", ml_client.request_assignment, reason, None)
+
+    def maybe_update_profiles(self) -> None:
         now = self.counters.last_event_ts
         if now is None:
             return
-        if self.last_train_event_ts is None:
-            self.last_train_event_ts = now
+        if self.last_update_event_ts is None:
+            self.last_update_event_ts = now
             return
-        if now - self.last_train_event_ts >= timedelta(hours=self.cfg.retrain_every_hours):
-            self.trigger_training(f"{self.cfg.retrain_every_hours} h of event time, now at {now.isoformat()}")
+        if now - self.last_update_event_ts >= timedelta(hours=self.cfg.profile_update_hours):
+            self.trigger_update(f"{self.cfg.profile_update_hours} h of event time, now at {now.isoformat()}")
 
     def run(self) -> None:
         log.info("starting")
         while not self.stop_event.wait(self.cfg.summary_interval_s):
-            for fn in (self.publish_summary, self.maybe_retrain):
+            for fn in (self.publish_summary, self.maybe_update_profiles):
                 try:
                     fn()
                 except Exception:
