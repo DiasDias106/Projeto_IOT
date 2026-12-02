@@ -58,7 +58,7 @@ Replay stage 2 (Client 1) in another terminal:
 
 ```bash
 . .venv/bin/activate                    # Windows: .venv\Scripts\activate
-python client1/publisher.py --speed 60  # 60 = 1 h of data per minute; 0 = no waiting
+python client1/publisher.py --speed 600  # 600 = 10 h of data per minute (about 7 min); 0 = no waiting
 ```
 
 After a `git pull`, run `bash scripts/run.sh restart`: Node-RED reads `flows.json` only at start. After a schema change (`db/init/`), recreate the database with `docker compose down -v`. This deletes the data.

@@ -16,11 +16,10 @@ die()  { printf '\033[31m[x] %s\033[0m\n' "$*" >&2; exit 1; }
 
 [ -f .env ] || die ".env not found. Run: bash scripts/setup.sh"
 
+# Always the user's own docker (never sudo): one engine, so the stack is never split across two.
 DOCKER="docker"
 if ! docker info >/dev/null 2>&1; then
-  if command -v sudo >/dev/null 2>&1 && sudo docker info >/dev/null 2>&1; then DOCKER="sudo docker"
-  else die "Docker is not running. Start it (Docker Desktop, or 'sudo systemctl start docker') and run again."
-  fi
+  die "Your 'docker' cannot reach a Docker engine. Start it (Docker Desktop, or 'sudo systemctl start docker'). If it only works with sudo, run 'sudo usermod -aG docker \$USER', log out and back in, and run again."
 fi
 compose() { $DOCKER compose "$@"; }
 
