@@ -92,9 +92,11 @@ prefix: `Tiago Freitas` and `fc67976@alunos.ciencias.ulisboa.pt`.
 - The layout follows the IEEE conference template (`Conference-LaTeX-template_7-9-18/`):
   `IEEEtran.cls` is next to `main.tex`, so the class needs no install, and the preamble starts with
   the template's packages, then ours.
-- Packages: babel (portuguese), tikz, booktabs, hyperref. MiKTeX installs them on the first
-  build. Debian/Ubuntu: `texlive-latex-recommended texlive-fonts-recommended texlive-pictures
-  texlive-publishers texlive-lang-portuguese latexmk`. Fedora: `texlive-ieeetran
-  texlive-babel-portuges texlive-pgf latexmk`, or `texlive-scheme-full`.
+- Packages: the template's (cite, amsmath, algorithmic, xcolor), then babel (portuguese), tikz,
+  booktabs, hyperref. MiKTeX installs them on the first build. Debian/Ubuntu:
+  `texlive-latex-recommended texlive-fonts-recommended texlive-pictures texlive-science
+  texlive-lang-portuguese latexmk` (`texlive-science` has `algorithmic.sty`). Fedora:
+  `texlive-scheme-full`, or `latexmk` and then `sudo dnf install 'tex(x.sty)'` for each
+  "File `x.sty' not found".
 - After a build, check: no "Overfull \hbox" warnings in the log, 4 to 6 pages, and `git status`
   shows only the files you changed (the PDF and the build files are in `.gitignore`).
