@@ -134,6 +134,20 @@ python scripts/infra_tests.py security                 # broker TLS, authenticat
 python scripts/infra_tests.py listen --expect 19856    # with: python client1/publisher.py --speed 0
 ```
 
+## Report (LaTeX)
+
+The report is in `latex/` (`main.tex`). If the compiled PDF has formatting problems (for example, tables or references in the wrong place), run the full build from `latex/`:
+
+```bash
+cd latex
+pdflatex main.tex
+bibtex main
+pdflatex main.tex
+pdflatex main.tex
+```
+
+The report has no references, so `bibtex` prints "I found no \citation commands": that is expected, and the two `pdflatex` runs after it still fix the layout.
+
 ## Repository layout
 
 ```
