@@ -67,7 +67,7 @@ print_urls() {
   The browser warns about the certificate: import certs/ca.crt, or accept the warning.
 
   Replay stage 2 (Client 1), in another terminal:
-    $venv && python client1/publisher.py --speed 60
+    $venv && python client1/publisher.py --speed 600
 EOF
 }
 
