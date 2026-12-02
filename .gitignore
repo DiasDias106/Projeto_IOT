@@ -70,18 +70,49 @@ logs/
 .idea/
 *.swp
 .DS_Store
+._*
 Thumbs.db
+ehthumbs.db
 desktop.ini
+*~
+.directory
+.Trash-*
 
-# ---------- Relatório (LaTeX) ----------
+# ---------- Relatório (LaTeX, latex/) ----------
+# PDFs compilados (o main.pdf e a cópia com o nome da entrega)
+latex/main.pdf
+latex/IdC-2627-Project-Group15.pdf
+# Ficheiros auxiliares do pdflatex/latexmk e do LaTeX Workshop (VS Code)
 *.aux
 *.bbl
 *.blg
+*.bcf
+*.run.xml
+*-blx.bib
 *.fdb_latexmk
 *.fls
 *.out
-*.synctex.gz
 *.toc
+*.lof
+*.lot
+*.idx
+*.ilg
+*.ind
+*.nav
+*.snm
+*.vrb
+*.dvi
+*.xdv
+*.synctex
+*.synctex.gz
+*.synctex(busy)
+*.synctex.gz(busy)
+*.pdfsync
+*.auxlock
+_minted*/
+svg-inkscape/
+latex/build/
+latex/out/
 
 # Entrega
 *.zip
