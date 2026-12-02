@@ -71,7 +71,7 @@ https://localhost:1880/ui. The editor is at https://localhost:1880 (user `admin`
 |---|---|---|
 | Historical Analytics | trip volume (member / casual), energy, duration by user type, time of day (night 00-06, morning 06-12, afternoon 12-18, evening 18-24), revenue, and a sortable table of every station: departures, arrivals, net flow, casual and e-bike share, occupancy, share of time empty and full. Filters: dates, quality flag and granularity (hourly, daily, day of week or hour of day, the last two as an average per day) | MySQL, refreshed every 60 s and on Apply |
 | Live Operations | bikes in use, bikes and e-bikes available, stations empty / full now, stage 2 energy and duration; trips, energy and duration per hour over the last 24 h of event time; alerts (empty or full for more than 1 h, high demand in the last 3 h, no departure in 24 h); occupancy tiles for all 83 stations | `internal/live_summary` and `internal/status/<id>` (every 2 s), MySQL every 10 s |
-| Map & Station Profiles | station map coloured by profile (black: last status flagged); profile table with automatic descriptions; anomalous stations (Isolation Forest); stations per profile and silhouette per training; stations that changed profile | `internal/status/<id>` + `station_clusters`, every 30 s |
+| Station Profiles | station map coloured by profile (black: last status flagged); profile table with automatic descriptions; anomalous stations (Isolation Forest); stations per profile and silhouette per training; stations that changed profile | `internal/status/<id>` + `station_clusters`, every 30 s |
 
 ## MQTT topics
 
