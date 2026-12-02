@@ -1,24 +1,47 @@
-"""ML service in Flask over HTTPS (design-plan.md, section 5).
+"""ML service in Flask over HTTPS (station and trip profiles, notebooks 01 to 04).
 
   GET  /health     -> {"status": "ok"}
-  POST /train      -> trains on the current data and writes station_clusters
-  GET  /clusters   -> assignments of the newest training
+  POST /train      -> fits the profiles on the offline dataset, saves the models, first assignment
+  POST /assign     -> assigns the stations (last 7 days) and the new trips to the saved profiles
+                      (trains first when no model is saved). Optional ?at=<ISO event time>
+  GET  /clusters   -> profiles of every station in the newest assignment
+  GET  /models     -> the saved models: training window, k, profiles, silhouette, stability
 """
 from __future__ import annotations
 
 import logging
 import os
 import threading
+from datetime import datetime
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 
 from . import db
-from .features import build_features
-from .model import latest_clusters, train_and_store
+from .data import NotReady
+from .models import ModelStore
+from .service import ProfileService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
+log = logging.getLogger(__name__)
 app = Flask(__name__)
-_train_lock = threading.Lock()   # one training at a time
+service = ProfileService(ModelStore(os.environ.get("MODEL_DIR", "/srv/models")))
+_busy = threading.Lock()   # one training or assignment at a time
+
+
+def _run(action):
+    if not _busy.acquire(blocking=False):
+        return jsonify(error="a training or assignment is already running"), 409
+    try:
+        conn = db.connect()
+        try:
+            return jsonify(action(conn))
+        finally:
+            conn.close()
+    except NotReady as exc:
+        log.warning("request refused: %s", exc)
+        return jsonify(error=str(exc)), 422
+    finally:
+        _busy.release()
 
 
 @app.get("/health")
@@ -28,26 +51,31 @@ def health():
 
 @app.post("/train")
 def train():
-    if not _train_lock.acquire(blocking=False):
-        return jsonify(error="training already running"), 409
-    conn = db.connect()
+    return _run(service.train)
+
+
+@app.post("/assign")
+def assign():
+    at = request.args.get("at")
     try:
-        result = train_and_store(conn, build_features(conn))
-        return jsonify(result)
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 422
-    finally:
-        conn.close()
-        _train_lock.release()
+        at_ts = datetime.fromisoformat(at).replace(tzinfo=None) if at else None
+    except ValueError:
+        return jsonify(error="at must be an ISO date and time"), 400
+    return _run(lambda conn: service.assign(conn, at_ts))
 
 
 @app.get("/clusters")
 def clusters():
     conn = db.connect()
     try:
-        return jsonify(latest_clusters(conn))
+        return jsonify(service.latest(conn))
     finally:
         conn.close()
+
+
+@app.get("/models")
+def models():
+    return jsonify(service.store.describe())
 
 
 if __name__ == "__main__":

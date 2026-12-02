@@ -1,0 +1,61 @@
+"""Saved models (joblib), one file per model as in the notebooks' models/ folder.
+
+Each file holds a dict with the features, the fitted scaler and K-Means model, the cluster names and
+the training metadata, so the profiles can be assigned to new data without clustering again.
+"""
+from __future__ import annotations
+
+import os
+import threading
+
+import joblib
+
+FILES = {
+    "usage": "station_usage_kmeans.joblib",
+    "oper": "station_oper_kmeans.joblib",
+    "rhythm": "station_rhythm_kmeans.joblib",
+    "trip": "trip_kmeans.joblib",
+}
+
+
+class ModelStore:
+    def __init__(self, directory: str):
+        self.directory = directory
+        self._cache: tuple[tuple, dict] | None = None
+        self._lock = threading.Lock()
+
+    def _path(self, kind: str) -> str:
+        return os.path.join(self.directory, FILES[kind])
+
+    def save(self, models: dict[str, dict], meta: dict) -> None:
+        os.makedirs(self.directory, exist_ok=True)
+        with self._lock:
+            for kind in FILES:
+                tmp = self._path(kind) + ".tmp"
+                joblib.dump({**models[kind], **meta}, tmp)
+                os.replace(tmp, self._path(kind))
+            self._cache = None
+
+    def load(self) -> dict[str, dict] | None:
+        """All models, or None if any file is missing. Cached until a file changes."""
+        paths = [self._path(k) for k in FILES]
+        if not all(os.path.exists(p) for p in paths):
+            return None
+        stamp = tuple(os.stat(p).st_mtime_ns for p in paths)
+        with self._lock:
+            if self._cache is None or self._cache[0] != stamp:
+                self._cache = (stamp, {k: joblib.load(self._path(k)) for k in FILES})
+            return self._cache[1]
+
+    def describe(self) -> dict:
+        models = self.load()
+        if models is None:
+            return {"trained": False}
+        out = {"trained": True}
+        for kind, m in models.items():
+            out[kind] = {"file": FILES[kind], "trained_at": m.get("trained_at"), "window": m.get("window"),
+                         "k": len(m["order"]), "profiles": m["order"],
+                         "silhouette": round(m["silhouette"], 3) if m.get("silhouette") is not None else None,
+                         "stability_ari": round(m["stability"], 2) if m.get("stability") is not None else None,
+                         "sklearn": m.get("sklearn")}
+        return out

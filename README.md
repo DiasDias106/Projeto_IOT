@@ -21,7 +21,7 @@ Docker Compose services on one private network. Every connection uses TLS, with 
 | `mosquitto` | Eclipse Mosquitto | MQTT broker, user and password, ACL per client | 1883 (TLS) |
 | `processor` | Python, paho-mqtt, mysql-connector | Loads stage 1, validates, computes distance, kWh and cost, stores, notifies | none |
 | `db` | MySQL 8.4 | Storage. Only the processor writes data | none |
-| `ml` | Flask, scikit-learn | `POST /train`, `GET /clusters` (K-Means) | none |
+| `ml` | Flask, scikit-learn, joblib | Station and trip profiles from the course notebooks (K-Means), anomalous stations ([ml/README.md](ml/README.md)) | none |
 | `nodered` | Node-RED + dashboard | Operator dashboard, editor login | 1880 (HTTPS) |
 
 Full design: [design-plan.md](design-plan.md). Processor details: [processor/PLAN.md](processor/PLAN.md). Architecture decisions (for the report): [docs/architecture-decisions.md](docs/architecture-decisions.md).
@@ -52,13 +52,13 @@ bash scripts/run.sh stop        # stop (data kept)
 bash scripts/run.sh logs processor
 ```
 
-On the first start the processor loads stage 1 (about 5 s) and requests the first training. A restart does not load it again.
+On the first start the processor loads stage 1 (about 5 s) and asks the ML service to train the profiles (about 10 s). A restart does not load it again. During stage 2 the profiles are updated every 6 h of event time.
 
 Replay stage 2 (Client 1) in another terminal:
 
 ```bash
 . .venv/bin/activate                    # Windows: .venv\Scripts\activate
-python client1/publisher.py --speed 60  # 60 = 1 h of data per minute; 0 = no waiting
+python client1/publisher.py --speed 600  # 600 = 10 h of data per minute (about 7 min); 0 = no waiting
 ```
 
 After a `git pull`, run `bash scripts/run.sh restart`: Node-RED reads `flows.json` only at start. After a schema change (`db/init/`), recreate the database with `docker compose down -v`. This deletes the data.
@@ -85,14 +85,15 @@ https://localhost:1880/ui. The editor is at https://localhost:1880 (user `admin`
 
 ## Database
 
-Schema: [db/init/01_schema.sql](db/init/01_schema.sql). Users: [db/init/02_users.sh](db/init/02_users.sh). All users must use TLS. The `processor` user writes the data, `ml` reads everything and writes only `station_clusters`, and `nodered` only reads.
+Schema: [db/init/01_schema.sql](db/init/01_schema.sql). Users: [db/init/02_users.sh](db/init/02_users.sh). All users must use TLS. The `processor` user writes the data, `ml` reads everything and writes only the profiles (`station_clusters`, `trip_profiles`), and `nodered` only reads.
 
 | Table / view | Content |
 |---|---|
 | `stations` | 83 reference stations |
 | `station_status` | one row per status message (`seq` unique), with `quality_flag` |
 | `trips` | created at `trip_started`, completed at `trip_ended`, with distance, kWh, cost and `quality_flag` |
-| `station_clusters` | one set of rows per training, key `(station_id, trained_at)` |
+| `station_clusters` | one set of rows per profile update, key `(station_id, trained_at)`: usage, operation and rhythm profile, features, anomaly score |
+| `trip_profiles` | profile of each completed trip |
 | `rejected_messages` | messages that cannot be stored, with the raw payload and the reason |
 | `ingest_log` | dataset files loaded to the end |
 | `v_data_quality` | issues per station: shows which sensors send bad data |
@@ -134,6 +135,8 @@ python scripts/infra_tests.py security                 # broker TLS, authenticat
 python scripts/infra_tests.py listen --expect 19856    # with: python client1/publisher.py --speed 0
 ```
 
+ML tests (11, compared with the course notebooks) and the notebooks themselves: [ml/README.md](ml/README.md).
+
 ## Repository layout
 
 ```
@@ -146,7 +149,7 @@ certs/                  TLS certificates (generated locally, never committed)
 mosquitto/config/       mosquitto.conf, acl, entrypoint.sh
 db/init/                SQL schema and users (run on the first start only)
 processor/              processor (app/), plan (PLAN.md), unit tests (tests/)
-ml/                     ML service (Flask, features, K-Means)
+ml/                     ML service (app/), course notebooks (notebooks/), tests (tests/)
 nodered/data/           settings.js (HTTPS, login) and flows.json (dashboard)
 client1/                stage 2 publisher (runs on the host)
 dataset-IdC-2627/       stations.json, stage1_offline.jsonl, stage2_online.jsonl

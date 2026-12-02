@@ -28,7 +28,7 @@ Related documents: [design-plan.md](../design-plan.md) (original design),
 | 12 | Data quality | Keep and flag suspicious data; dead-letter table for unusable messages |
 | 13 | Time | Event time drives the logic; wall clock only for the live refresh |
 | 14 | Dashboard data paths | Live values pushed over MQTT; history queried from MySQL |
-| 15 | ML service | Separate Flask service over HTTPS; K-Means profiles and Isolation Forest anomalies, retrained every 6 h of event time |
+| 15 | ML service | Separate Flask service over HTTPS; the course notebook profiles (stations and trips), trained once on stage 1 and assigned every 6 h of event time; Isolation Forest anomalies |
 | 16 | Dashboard technology | Node-RED with node-red-dashboard, worldmap and a TLS-capable MySQL node |
 | 17 | Start-up order | Health checks on every service; dependents wait until they are healthy |
 | 18 | Reproducibility and testing | Setup and run scripts, generated secrets, automated tests |
@@ -50,7 +50,7 @@ it represents devices outside the cloud.
 local installations); one container with everything (no isolation, against the microservices model).
 
 **Consequences.** Any group member starts the whole platform with one command. The attack surface on
-the host is two TLS ports. Data lives in named volumes (`db_data`, `mosquitto_data`) and survives
+the host is two TLS ports. Data lives in named volumes (`db_data`, `mosquitto_data`, `ml_models`) and survives
 restarts; the schema only runs on an empty volume, so a schema change needs
 `bash scripts/setup.sh --reset`.
 
@@ -110,7 +110,8 @@ external links (the specification asks for all communications).
   | `nodered` | nothing | `idc/fc15/internal/#` |
 
 - **MySQL.** One user per service, all with `REQUIRE SSL`. The processor reads and writes the data;
-  the ML service reads everything and writes only `station_clusters`; Node-RED is read-only.
+  the ML service reads everything and writes only the profiles (`station_clusters`, `trip_profiles`);
+  Node-RED is read-only.
 - **Secrets.** `scripts/gen-env.py` creates `.env` with random passwords and a bcrypt hash for the
   Node-RED editor. `.env` is ignored by git. Node-RED flows hold only references
   (`${DB_PASSWORD}`, `${MQTT_PASSWORD}`), never the values.
@@ -200,7 +201,7 @@ relies on.
 
 **Context.** The specification places the MQTT subscriber and the processor in the same service. The
 processor must receive messages, validate them, compute derived values, store them, notify the
-dashboard and trigger ML training.
+dashboard and trigger the ML profiles.
 
 **Decision.** One Python process with separate roles connected by thread-safe queues:
 
@@ -209,7 +210,7 @@ dashboard and trigger ML training.
 | T1 Listener | 1 | MQTT network loop; puts raw bytes in the raw queue | parse, compute, touch MySQL |
 | T2 Worker | `WORKER_THREADS` (2) | validate, set `quality_flag`, compute distance, kWh and cost | touch MySQL |
 | T3 Writer | 1 | owns the only MySQL connection; batched, idempotent writes; publishes station updates | compute |
-| T4 Scheduler | 1 | publishes `live_summary` every 2 s; requests a training every 6 h of event time | block T1 to T3 |
+| T4 Scheduler | 1 | publishes `live_summary` every 2 s; requests a profile update every 6 h of event time | block T1 to T3 |
 
 The listener only enqueues, so it never blocks the MQTT keep-alive, even when MySQL is slow. A
 single writer avoids concurrent transactions and lock contention, and writes in batches (up to 500
@@ -256,7 +257,8 @@ dashboard queries.
 | `stations` | `station_id` | reference data from `stations.json` |
 | `station_status` | `id`, unique `seq` | one row per change; a state is valid until the next row of the same station |
 | `trips` | `trip_id` (= `ride_id`) | created at `trip_started` with `ended_at = NULL`, completed at `trip_ended` |
-| `station_clusters` | `(station_id, trained_at)` | one set of rows per training: keeps the history of the profiles |
+| `station_clusters` | `(station_id, trained_at)` | one set of rows per profile assignment: keeps the history of the profiles |
+| `trip_profiles` | `trip_id` | profile of each completed trip, written once by the ML service |
 | `rejected_messages` | `id`, unique payload hash | dead-letter table (decision 12) |
 | `ingest_log` | `dataset` | stage 1 completion marker (decision 10) |
 | `v_data_quality` | view | data-quality issues per station |
@@ -300,11 +302,11 @@ the dataset (`scripts/eda_offline.py`).
 ## 13. Event time drives the logic
 
 **Decision.** Everything that depends on time uses the message timestamp (`ts`), not the processor's
-clock: the 6-hour retraining trigger, trip closing (`NEVER_ENDED`), time empty or full, and the live
+clock: the 6-hour profile update, trip closing (`NEVER_ENDED`), time empty or full, and the live
 KPIs. The wall clock is used only to send `live_summary` every 2 s.
 
 **Consequences.** Results do not depend on the replay speed: three days replayed in 72 s produce the
-same rows, flags and trainings as a real-time replay.
+same rows, flags and profile updates as a real-time replay.
 
 ## 14. Dashboard data paths: push for live, query for history
 
@@ -334,45 +336,73 @@ filter are set by the operator.
 | Cluster assignments and their evolution | Map coloured by profile, profile table, stations per profile and silhouette per training, stations that changed profile |
 | Patterns and anomalies for operators | Alerts (empty or full for more than 1 h, high demand in the last 3 h, no departure in 24 h) and the anomalous stations |
 
-## 15. ML service: separate Flask API, two unsupervised models, history of profiles
+## 15. ML service: the course notebook profiles, trained once, assigned every 6 h
 
-**Decision.** A separate container (Flask over HTTPS) with `POST /train`, `GET /clusters` and
-`GET /health`. The processor requests a training after stage 1 and then every 6 hours of event time.
-The training runs in a background thread so it never delays ingestion; one training at a time.
+**Context.** The specification asks for station profiles by clustering, their evolution in stage 2
+and patterns for the operators. The course provides four notebooks (data preparation, station
+profiles, trip profiles, linking) whose models are saved with joblib to be used in the project.
 
-- **Features per station**, from `OK` trips and forward-filled status: turnover (trips per dock per
-  day), net flow per dock per day (arrivals minus departures), mean duration, share of e-bike trips,
-  share of casual users, time-weighted occupancy, share of time empty and share of time full. Volumes
-  are divided by the station capacity, so that a large station is not unusual only because of its
-  size. The raw net flow (bikes per day) is stored for the dashboard but not used by the models.
-- **Profiles (K-Means).** `StandardScaler`, values clipped to ±3 standard deviations, then K-Means
-  for k = 3, 4 and 5 (`n_init=10`, fixed seed); the k with the best silhouette score wins. Clusters
-  are renumbered by turnover (0 = least used), so a profile number keeps its meaning across
-  trainings. The dashboard names each profile from the features where it differs most from the
-  network average (for example "low use, often empty, e-bike heavy").
-- **Anomalous stations (Isolation Forest)** on the same standardised features, with an expected
-  share of 5 % (about 4 of 83 stations). It answers a different question from the profiles: which
-  stations behave unlike any other and deserve a closer look by the operators.
-- Each training adds a new set of rows to `station_clusters`, stamped with the event time of the
-  newest data. The features, the anomaly score and the anomaly flag are stored in its JSON column,
-  so the second model needed no schema change.
+**Decision.** A separate container (Flask over HTTPS) whose modules follow the notebooks
+([ml/README.md](../ml/README.md)):
 
-**Why the clipping and the per-dock net flow.** In the first version, Grove St PATH formed a cluster
-of its own in every training. Next to a PATH train station, it receives about 26 more bikes than it
-sends each day, far above any other station, and one extreme point is enough to pull a K-Means
-centroid. Clipping and per-dock volumes remove that effect, and the Isolation Forest now reports the
-station explicitly as an anomaly instead.
+| Module | Notebook | Role |
+|---|---|---|
+| `data.py` | 01 | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
+| `station_profiles.py` | 02 | station features; K-Means for usage (k = 4), operation (k = 3) and weekday rhythm (k = 3) |
+| `trip_profiles.py` | 03 | trip features; K-Means (k = 6) |
+| `models.py` | 02, 03 | the models saved with joblib in a named volume |
+| `service.py` | 04 | training, assignment, drift check, writes to MySQL |
+| `anomalies.py` | ours | Isolation Forest on the station features |
 
-**Alternatives.** Training inside the processor (couples a slow, CPU-heavy job to ingestion);
-DBSCAN (no fixed number of profiles, harder to name and compare); hierarchical clustering (fine for
-83 stations, but no `predict` for new data); removing outliers before clustering (hides exactly the
-stations the operators should look at).
+- **Training, once** (`POST /train`), after stage 1 is loaded: the 7 days of stage 1 with the
+  notebook parameters (log1p on skewed features, missing values replaced by the median,
+  `StandardScaler`, K-Means with a fixed seed). Clusters are named by rules on their profile (for
+  example, the usage cluster with the highest weekday-morning balance of arrivals over departures is
+  "Commuter destination"),
+  so a name never depends on the number K-Means gives a cluster. Silhouette and bootstrap stability
+  (adjusted Rand index over 100 resamples) are saved with the models.
+- **Assignment, every 6 h of event time** (`POST /assign`, `PROFILE_UPDATE_HOURS`): the station
+  features over the last 7 days of event time, the same length as the training data, go through the
+  saved models with `predict`. The models are never refitted on new data, so a profile keeps its
+  meaning and its evolution can be followed. Each assignment adds a set of rows to `station_clusters`
+  (usage profile id and name, operation and rhythm profiles, features and anomaly score in the JSON
+  column), and every trip completed since the previous assignment gets its profile in
+  `trip_profiles`.
+- **Drift check** (notebook 04): the share of each trip profile in the last 24 h is compared with the
+  range of daily shares seen in stage 1 for the same day type (weekday or weekend).
+- **Anomalous stations (Isolation Forest)**, kept from our first version, on the standardised usage
+  and operation features with an expected share of 5 % (about 4 of 83 stations). It answers a
+  different question from the profiles: which stations behave unlike any other.
+- Usage profile ids follow turnover (0 = Low-use to 3 = Commuter destination), so the dashboard
+  queries did not change.
 
-**Evidence.** 11 trainings during the stage 1 and stage 2 run. No cluster has a single station
-(smallest: 6 stations); k = 3 in 9 trainings, silhouette 0.24 to 0.26. The anomalies are stable
-across trainings: Grove St PATH, Grant Ave & MLK Dr, Liberty Light Rail and Bergen Ave & Stegman St
-are flagged in every training. 6 unit tests (`ml/tests/`) cover the profiles, their numbering and
-the anomaly detection.
+**Alternatives.** Our first version re-ran K-Means every 6 h and chose k by silhouette; the profiles
+could change meaning between trainings, which made their evolution hard to read. Loading the joblib
+files written by the notebooks would require running them before every deployment and ties the
+files to the notebook's scikit-learn version; the service trains the same models from the database
+instead, and the tests check that the results match the notebooks.
+
+**Evidence.** 11 unit tests (`ml/tests/`, on the dataset files) check that the service reproduces
+the notebook outputs: 18,579 trips and 16,559 status intervals; usage profiles of 37, 17, 15 and 14
+stations (silhouette 0.204, stability 0.60), operation 42, 24 and 17 (0.219, 0.42), rhythm 47, 18
+and 18 (0.138, 0.49); 18,132 profiled trips in six profiles (silhouette 0.23). They also check that
+the saved models give the same labels after loading, and that a 7-day window ending in stage 2
+still has all four usage profiles with at least 5 stations each.
+
+Other values of k on stage 1 (`ml/tools/k_choice.py`, table in [ml/README.md](../ml/README.md#choice-of-k)):
+for usage, k = 3 has the best silhouette (0.27) but puts 16 of the 17 Commuter destinations in the
+Busy residential cluster; k = 5 and 6 keep those two profiles and only split Leisure and Low-use
+into small groups of 4 to 8 stations, with a stability close to k = 4 (0.66 and 0.64 against 0.60).
+For operation, the stability stays between 0.39 and 0.44 for k = 2 to 5. We keep the notebook values.
+
+On the platform (fresh database, stage 2 replayed at `--speed 1200`): the training takes about 11 s
+(models and first assignment, which profiles the 18,579 stage 1 trips) and each assignment 1 to 2 s.
+11 assignments ran, one every 6 h of event time. The usage profiles stayed between 35 and 38 stations
+(Busy residential), 17 and 20 (Commuter destination), 13 and 17 (Leisure) and 10 and 13 (Low-use);
+0 to 6 stations changed usage profile per assignment. Liberty Light Rail, Grant Ave & MLK Dr and
+Bergen Ave & Stegman St were flagged as anomalous in every assignment. On the last day, the drift
+check found more short e-bike hops than on any stage 1 weekday (27.5 % of the trips, against 18 % to
+23 %). The dashboard needed no change.
 
 ## 16. Dashboard technology: Node-RED
 
@@ -416,6 +446,8 @@ restart of any service recovers without intervention.
   `python scripts/infra_tests.py listen --expect 19856` counts what Client 1 delivers.
 - `processor/tests/`: 57 unit tests (calculations, validation, flags), including one that runs all
   73,580 dataset messages through validation.
+- `ml/tests/`: 11 tests that check the ML service against the outputs of the course notebooks
+  (decision 15). `ml/notebooks/` holds the four notebooks, executed on the dataset.
 
 **Evidence.** From a fresh clone on Windows 11 with Docker Desktop, `setup.sh` and `run.sh` bring the
 platform up in about 1 min 40 s (image builds included), with stage 1 loaded and the dashboard
@@ -432,6 +464,7 @@ showing data.
 - **Single instance of each service.** No broker or database replication; the volumes are the only
   persistence.
 - **Certificates** are valid for 825 days and are not rotated automatically.
-- **ML.** The silhouette score is modest (about 0.25): station behaviour is a continuum rather than
-  well-separated groups. The profiles are still stable and interpretable (decision 15). When k
-  changes between trainings, profile numbers are not directly comparable across that change.
+- **ML.** The silhouette scores are modest (0.14 to 0.23): station and trip behaviour is a continuum
+  rather than well-separated groups. The usage profiles are the most stable (bootstrap adjusted Rand
+  index 0.60, against 0.42 for operation and 0.49 for rhythm). The models are trained on a single
+  week of March, so seasonal patterns are not covered.

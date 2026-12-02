@@ -18,7 +18,7 @@ flowchart LR
     T3 -. "snapshot" .-> T4["T4 Scheduler"]
     T3 -- "internal/status/&lt;id&gt;" --> BRK{{"Mosquitto"}}
     T4 -- "live_summary" --> BRK
-    T4 -- "POST /train" --> ML["ml"]
+    T4 -- "POST /train, /assign" --> ML["ml"]
 ```
 
 | Thread | Count | Job |
@@ -27,7 +27,7 @@ flowchart LR
 | T1 Listener | 1 | paho-mqtt network thread (`loop_start`, so T3/T4 publishes never touch the TLS socket concurrently). Puts raw bytes in the raw queue. No parsing |
 | T2 Worker | `WORKER_THREADS` (default 2) | Validates, flags, computes distance, kWh, cost |
 | T3 Writer | 1 | Batched, idempotent writes in one transaction per batch. Publishes station updates. Builds the live snapshot |
-| T4 Scheduler | 1 (+1 short-lived training thread) | Publishes `live_summary` every 2 s. Retrains every 6 h of event time |
+| T4 Scheduler | 1 (+1 short-lived ML request thread) | Publishes `live_summary` every 2 s. Asks ML to update the profiles every 6 h of event time |
 
 Several workers are safe because every write is order-independent: a `trip_ended` processed before its `trip_started` gives the same row.
 
@@ -38,7 +38,7 @@ Several workers are safe because every write is order-independent: a `trip_ended
    - Yes: skip stage 1.
    - No: upsert the 83 stations, feed every line of stage 1 into the raw queue, wait until the Writer has **committed** everything, then write the `ingest_log` row.
 3. A crash during stage 1 leaves no `ingest_log` row, so the next start feeds the file again. Idempotent writes make this safe.
-4. Start T1 and T4. If stage 1 was just loaded, or `station_clusters` is empty, request a training (in the background, so stage 2 is not delayed).
+4. Start T1 and T4. If stage 1 was just loaded, or `station_clusters` is empty, request the training of the profiles (in the background, so stage 2 is not delayed).
 
 ## 3. Invalid data: keep it, flag it
 
@@ -109,7 +109,7 @@ The schema runs only on a new volume: `docker compose down -v`, then `up`.
 
 ## 8. ML service (same track)
 
-`POST /train`: features per station (section 5 of `design-plan.md`), only `OK` trips, status rows forward-filled until the next update. StandardScaler + K-Means for k = 3, 4, 5, best silhouette. Clusters are renumbered by turnover (0 = least used) so a number keeps its meaning across trainings. `trained_at` = newest event time in the data.
+Profiles from the course notebooks, see [ml/README.md](../ml/README.md). `POST /train` once, after stage 1: fits the models on stage 1 and saves them with joblib. `POST /assign` every `PROFILE_UPDATE_HOURS` (6) of event time: the station features of the last 7 days and the trips completed since the last call go through the saved models. `trained_at` = end of the 7-day window (event time).
 
 ## 9. Tests
 
@@ -117,6 +117,6 @@ The schema runs only on a new volume: `docker compose down -v`, then `up`.
 - `scripts/eda_offline.py`: thresholds, flag counts, update gaps, rebalancing estimate.
 - Integration (MySQL 8.4 + Mosquitto over TLS in Docker, processor and ML on the host):
   - stage 1 loads in about 5 s; a restart does not load it again;
-  - stage 2 at `--speed 3600`: all 19 856 messages stored, 11 trainings (one every 6 h of event time), no broker disconnects;
+  - stage 2 at `--speed 1200`: all 19 856 messages stored, 11 profile updates (one every 6 h of event time), no broker disconnects;
   - injected bad messages land in `rejected_messages`, duplicates are stored once;
   - a MySQL restart during a replay loses nothing (the batch is retried).
