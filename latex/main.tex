@@ -182,8 +182,8 @@ Mantemos o \code{ts} original, uma vez que toda a plataforma trabalha em tempo d
 \item \textbf{Temporização:} o instante de envio de cada mensagem é calculado a partir do início,
 $t_0 + (ts - ts_0)/v$, em vez de somar $\Delta ts/v$ mensagem a mensagem. Deste modo, os atrasos
 (por exemplo, durante uma reconexão) não se acumulam: o publisher recupera e volta a ficar
-alinhado. A velocidade $v$ é configurável: \code{-{}-speed 60} reproduz uma hora por minuto e
-\code{-{}-speed 0} envia sem esperas, para testes de carga.
+alinhado. A velocidade $v$ é configurável: \code{-{}-speed 600} (por omissão) reproduz 10~h por
+minuto e \code{-{}-speed 0} envia sem esperas, para testes de carga.
 \item \textbf{Reconexão:} automática, com back-off de 1 a 30~s. Com sessão persistente
 (\code{clean\_session=False}) e QoS~1, o que é publicado durante a desconexão fica na fila do
 cliente e é enviado ao reconectar. Os duplicados que daí possam resultar são ignorados pelo
@@ -440,7 +440,7 @@ certificado, que é assinado pela CA do grupo: basta aceitar o aviso ou importar
 {\footnotesize
 \begin{verbatim}
 . .venv/bin/activate
-python client1/publisher.py --speed 60
+python client1/publisher.py --speed 600
 \end{verbatim}}
 \noindent Para recomeçar do zero (apaga os dados), basta \code{bash scripts/setup.sh -{}-reset}. A
 Fig.~\ref{fig:tree} mostra a organização dos ficheiros na pasta \code{project}.
@@ -464,6 +464,7 @@ project/
   client1/            publisher (Cliente 1)
   dataset-IdC-2627/   stations.json e os 2 stages
   docs/               decisões de arquitetura
+  latex/              este relatório (LaTeX)
 \end{verbatim}
 \caption{Organização dos ficheiros na pasta \code{project}.}
 \label{fig:tree}
