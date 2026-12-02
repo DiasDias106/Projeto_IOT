@@ -113,15 +113,16 @@ if ! docker info >/dev/null 2>&1 && [ "$OS" = "Linux" ] && have systemctl && [ -
   systemctl is-active --quiet docker || $SUDO systemctl enable --now docker || true
 fi
 
+# Always the user's own docker (never sudo), the same engine scripts/run.sh uses.
 DOCKER="docker"
 if ! docker info >/dev/null 2>&1; then
   if [ "$OS" = "Linux" ] && $SUDO docker info >/dev/null 2>&1; then
     if ! id -nG "$USER" | tr ' ' '\n' | grep -qx docker; then
       $SUDO groupadd -f docker
       $SUDO usermod -aG docker "$USER"
-      warn "Added $USER to the 'docker' group. Log out and back in to use docker without sudo."
+      die "Added $USER to the 'docker' group. Log out and back in, then run this script again."
     fi
-    DOCKER="$SUDO docker"
+    die "Your 'docker' cannot reach the engine, but 'sudo docker' can. Log out and back in (the 'docker' group applies to new sessions), then run again."
   else
     die "Docker is installed but not running. Start it (Docker Desktop, or 'sudo systemctl start docker') and run again."
   fi

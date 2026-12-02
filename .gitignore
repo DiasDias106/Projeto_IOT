@@ -59,6 +59,8 @@ env/
 *.pkl
 *.joblib
 ml/models/
+ml/notebooks/data/
+ml/notebooks/models/
 /outputs/
 
 # ---------- Logs ----------

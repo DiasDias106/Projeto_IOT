@@ -164,8 +164,13 @@ def run_listen(expect: int | None, idle_s: float) -> int:
     c.loop_start()
     print(f"listening; stops after {idle_s:.0f}s without messages", flush=True)
     try:
+        tick = 0
         while True:
             time.sleep(1)
+            tick += 1
+            if tick % 10 == 0:
+                print(f"  received={state['total']} unique seq={len(seqs)}"
+                      + (f"/{expect}" if expect else ""), flush=True)
             if state["first"] and time.monotonic() - state["last"] > idle_s:
                 break
             if expect and len(seqs) >= expect and time.monotonic() - state["last"] > 2:
