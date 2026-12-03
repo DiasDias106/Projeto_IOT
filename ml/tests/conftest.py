@@ -5,13 +5,24 @@ Run from ml/:  python -m pytest -q
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
-import pandas as pd
-import pytest
+# The app reads its settings from the environment. Run on the host, the tests use the reference
+# values of .env.example (loaded before the app is imported); in the container, docker-compose.yml
+# passes the values of .env.
+EXAMPLE = Path(__file__).resolve().parents[2] / ".env.example"
+if EXAMPLE.exists():
+    for line in EXAMPLE.read_text(encoding="utf-8").splitlines():
+        key, sep, value = line.partition("=")
+        if sep and value and not line.lstrip().startswith("#"):
+            os.environ[key.strip()] = value.strip()
 
-from app import data, station_profiles, trip_profiles
+import pandas as pd  # noqa: E402
+import pytest  # noqa: E402
+
+from app import data, station_profiles, trip_profiles  # noqa: E402
 
 DATASET = Path(__file__).resolve().parents[2] / "dataset-IdC-2627"
 STAGE1_WINDOW = data.Window(datetime(2024, 3, 13), datetime(2024, 3, 20))

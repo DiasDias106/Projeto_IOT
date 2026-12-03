@@ -2,7 +2,7 @@
 
 Runs on the host:
     . .venv/bin/activate
-    python client1/publisher.py --speed 600           # 10 h of data per minute (about 7 min in all)
+    python client1/publisher.py                       # speed REPLAY_SPEED from .env (600: about 7 min in all)
     python client1/publisher.py --speed 0             # no waiting (load test)
     python client1/publisher.py --from-seq 60000      # resume from a seq
     python client1/publisher.py --dry-run --speed 0   # only show what would be published
@@ -43,7 +43,9 @@ load_dotenv(ROOT / ".env")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("client1")
 
-TOPIC_PREFIX = os.environ.get("TOPIC_PREFIX", "idc/fc15")
+if not (ROOT / ".env").exists():
+    sys.exit(".env not found: run 'bash scripts/setup.sh' first")
+TOPIC_PREFIX = os.environ["TOPIC_PREFIX"]
 PROGRESS_EVERY_S = 10.0
 
 
@@ -200,10 +202,10 @@ def wait_for_acks(stats: Stats, timeout_s: float) -> bool:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Replays the online dataset to the MQTT broker (TLS).")
     p.add_argument("--file", type=Path, default=ROOT / "dataset-IdC-2627" / "stage2_online.jsonl")
-    p.add_argument("--speed", type=float, default=float(os.environ.get("REPLAY_SPEED", "600")),
+    p.add_argument("--speed", type=float, default=float(os.environ["REPLAY_SPEED"]),
                    help="speed factor (600 = 10 h of data per minute, the 3 days in about 7 min; 60 = 1 h per minute; 0 = no waiting)")
-    p.add_argument("--host", default=os.environ.get("CLIENT1_MQTT_HOST", "localhost"))
-    p.add_argument("--port", type=int, default=int(os.environ.get("MQTT_PORT", "1883")))
+    p.add_argument("--host", default=os.environ["CLIENT1_MQTT_HOST"])
+    p.add_argument("--port", type=int, default=int(os.environ["MQTT_PORT"]))
     p.add_argument("--ca", type=Path, default=ROOT / "certs" / "ca.crt")
     p.add_argument("--from-seq", type=int, default=None, help="start at the first seq >= this")
     p.add_argument("--limit", type=int, default=None, help="publish at most N messages")

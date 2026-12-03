@@ -6,18 +6,19 @@ from __future__ import annotations
 
 import math
 
+from .config import env
+
 EARTH_RADIUS_KM = 6371.0
 
-# Energy: 15 Wh per km of straight-line distance, electric bikes only
-EBIKE_WH_PER_KM = 15.0
-
-# Reference tariff
-MEMBER_INCLUDED_MIN = 45
-MEMBER_EXTRA_PER_MIN_USD = 0.20
-CASUAL_UNLOCK_USD = 4.50          # includes 30 min
-CASUAL_INCLUDED_MIN = 30
-CASUAL_EXTRA_PER_MIN_USD = 0.30
-EBIKE_SURCHARGE_PER_MIN_USD = {"member": 0.25, "casual": 0.35}
+# Energy and reference tariff: assumptions, from .env (see .env.example)
+EBIKE_WH_PER_KM = float(env("EBIKE_WH_PER_KM"))              # electric bikes only, straight-line distance
+MEMBER_INCLUDED_MIN = int(env("MEMBER_INCLUDED_MIN"))
+MEMBER_EXTRA_PER_MIN_USD = float(env("MEMBER_EXTRA_PER_MIN_USD"))
+CASUAL_UNLOCK_USD = float(env("CASUAL_UNLOCK_USD"))          # includes CASUAL_INCLUDED_MIN
+CASUAL_INCLUDED_MIN = int(env("CASUAL_INCLUDED_MIN"))
+CASUAL_EXTRA_PER_MIN_USD = float(env("CASUAL_EXTRA_PER_MIN_USD"))
+EBIKE_SURCHARGE_PER_MIN_USD = {"member": float(env("EBIKE_SURCHARGE_MEMBER_PER_MIN_USD")),
+                               "casual": float(env("EBIKE_SURCHARGE_CASUAL_PER_MIN_USD"))}
 
 
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -32,7 +33,7 @@ def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 
 def energy_kwh(rideable_type: str, distance_km: float | None) -> float | None:
-    """kWh used: 15 Wh/km for electric_bike, 0 for classic_bike. None if the distance is unknown."""
+    """kWh used: EBIKE_WH_PER_KM for electric_bike, 0 for classic_bike. None if the distance is unknown."""
     if rideable_type != "electric_bike":
         return 0.0
     if distance_km is None:

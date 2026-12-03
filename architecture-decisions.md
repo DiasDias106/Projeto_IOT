@@ -7,8 +7,8 @@ alternatives were considered and what it costs. It is the source for the archite
 and security sections of the report. Each decision lists the evidence that it works, measured on the
 running system.
 
-Related documents: [design-plan.md](../design-plan.md) (original design),
-[processor/PLAN.md](../processor/PLAN.md) (processor details), [README.md](../README.md) (how to run).
+Related documents: [design-plan.md](design-plan.md) (original design),
+[processor/PLAN.md](processor/PLAN.md) (processor details), [README.md](README.md) (how to run).
 
 ## Summary
 
@@ -64,8 +64,8 @@ listener on 1883 (TLS 1.2 or newer), no plain-text listener, persistence enabled
 
 **Alternatives.** Port 8883, the IANA-registered port for MQTT over TLS, with or without a plain
 listener on 1883. The group chose 1883 because the specification states it explicitly. TLS is
-enabled on that port, so no unencrypted MQTT is possible. Moving to 8883 would only mean editing
-three lines (`mosquitto.conf`, `docker-compose.yml`, `.env`).
+enabled on that port, so no unencrypted MQTT is possible. Moving to 8883 would only mean changing
+`MQTT_PORT` in `.env`.
 
 **Evidence.** A plain-text MQTT CONNECT on port 1883 receives no CONNACK (the TLS handshake fails).
 
@@ -100,8 +100,9 @@ external links (the specification asks for all communications).
 **Decision.**
 
 - **MQTT.** Anonymous access is disabled. Each client has its own user (`client1`, `processor`,
-  `nodered`). The password file is built from `.env` when the broker container starts, so no
-  password is stored in the repository. The ACL gives each user only what it needs:
+  `nodered`). The password file and the ACL (user names and topic prefix) are built from `.env` when
+  the broker container starts, so no password is stored in the repository. The ACL gives each user
+  only what it needs:
 
   | User | May publish | May subscribe |
   |---|---|---|
@@ -115,6 +116,13 @@ external links (the specification asks for all communications).
 - **Secrets.** `scripts/gen-env.py` creates `.env` with random passwords and a bcrypt hash for the
   Node-RED editor. `.env` is ignored by git. Node-RED flows hold only references
   (`${DB_PASSWORD}`, `${MQTT_PASSWORD}`), never the values.
+- **Configuration.** Every setting is in `.env`, not only the secrets: hosts, ports, topic prefix,
+  intervals, data thresholds, energy and tariff assumptions, the dataset time zone. The code has no
+  defaults (a missing value stops the service with its name). Node-RED reads its broker, database
+  and topics as `${...}`; `mosquitto/config/entrypoint.sh` writes the listener port and the ACL from
+  `.env`. Kept in the code on purpose: ML hyperparameters chosen in the notebooks (k, seeds,
+  anomaly share), the data contract (fields, flags, id formats) and internal timings (queues,
+  retries).
 
 **Consequences.** A stolen Client 1 password cannot read data or forge internal topics; the
 dashboard cannot change the database.
@@ -343,7 +351,7 @@ and patterns for the operators. The course provides four notebooks (data prepara
 profiles, trip profiles, linking) whose models are saved with joblib to be used in the project.
 
 **Decision.** A separate container (Flask over HTTPS) whose modules follow the notebooks
-([ml/README.md](../ml/README.md)):
+([ml/README.md](ml/README.md)):
 
 | Module | Notebook | Role |
 |---|---|---|
@@ -389,7 +397,7 @@ and 18 (0.138, 0.49); 18,132 profiled trips in six profiles (silhouette 0.23). T
 the saved models give the same labels after loading, and that a 7-day window ending in stage 2
 still has all four usage profiles with at least 5 stations each.
 
-Other values of k on stage 1 (`ml/tools/k_choice.py`, table in [ml/README.md](../ml/README.md#choice-of-k)):
+Other values of k on stage 1 (`ml/tools/k_choice.py`, table in [ml/README.md](ml/README.md#choice-of-k)):
 for usage, k = 3 has the best silhouette (0.27) but puts 16 of the 17 Commuter destinations in the
 Busy residential cluster; k = 5 and 6 keep those two profiles and only split Leisure and Low-use
 into small groups of 4 to 8 stations, with a stability close to k = 4 (0.66 and 0.64 against 0.60).

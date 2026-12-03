@@ -59,7 +59,7 @@ with the range of daily shares seen in stage 1 for the same day type (weekday or
 One training or assignment runs at a time; a second request gets 409. From the host:
 
 ```bash
-docker compose exec ml python -c "import json,ssl,urllib.request; print(json.dumps(json.load(urllib.request.urlopen('https://ml:5000/models', context=ssl.create_default_context(cafile='/certs/ca.crt'))), indent=1))"
+docker compose exec ml python -c "import json,os,ssl,urllib.request; print(json.dumps(json.load(urllib.request.urlopen('https://ml:' + os.environ['ML_PORT'] + '/models', context=ssl.create_default_context(cafile='/certs/ca.crt'))), indent=1))"
 ```
 
 ## Choice of k

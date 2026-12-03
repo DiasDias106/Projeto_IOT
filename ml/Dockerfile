@@ -8,5 +8,5 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app/ ./app/
-EXPOSE 5000
+# Listens on ML_PORT (.env), only inside the Docker network
 CMD ["python", "-m", "app.main"]

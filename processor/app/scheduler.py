@@ -1,6 +1,6 @@
 """T4 Scheduler (PLAN.md, sections 1 and 6).
 
-Every SUMMARY_INTERVAL_S (wall clock): publishes idc/fc15/internal/live_summary.
+Every SUMMARY_INTERVAL_S (wall clock): publishes <TOPIC_PREFIX>/internal/live_summary.
 Every PROFILE_UPDATE_HOURS of event time (newest stored ts): asks the ML service to assign the
 stations and the new trips to the saved profiles (POST /assign). The profiles are trained once,
 on stage 1, at start-up (POST /train, see main.py).

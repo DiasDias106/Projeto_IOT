@@ -14,7 +14,7 @@ hides foreign key and data errors, which would silently drop rows.
 Queue items are marked done only after their batch is committed, so clean_queue.join() means
 "everything is in MySQL".
 
-After each commit: publishes idc/fc15/internal/status/<station_id> (QoS 1, retained) and, at most
+After each commit: publishes <TOPIC_PREFIX>/internal/status/<station_id> (QoS 1, retained) and, at most
 once per second, rebuilds the live snapshot and closes trips open for too long (NEVER_ENDED).
 """
 from __future__ import annotations

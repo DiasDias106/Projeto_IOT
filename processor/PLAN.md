@@ -99,7 +99,7 @@ The schema runs only on a new volume: `docker compose down -v`, then `up`.
 ## 6. Outputs to the dashboard
 
 - `idc/fc15/internal/status/<station_id>`, QoS 1, retained: latest state of the station with name, coordinates, capacity and `quality_flag`. All stations are republished on each (re)connect.
-- `idc/fc15/internal/live_summary`, every 2 s: the fields Node-RED already uses (`active_trips`, `total_bikes_avail`, `total_ebikes_avail`, `stage2_trips`, `stage2_energy_kwh`, `stage2_avg_duration_min`, `updated_at`), plus `last_event_ts` and data-quality counters.
+- `idc/fc15/internal/live_summary`, every `SUMMARY_INTERVAL_S` (2 s): the fields Node-RED already uses (`active_trips`, `total_bikes_avail`, `total_ebikes_avail`, `stage2_trips`, `stage2_energy_kwh`, `stage2_avg_duration_min`, `updated_at`), plus `last_event_ts` and data-quality counters.
 
 ## 7. Security
 

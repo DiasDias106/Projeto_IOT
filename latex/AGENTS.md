@@ -35,7 +35,7 @@ DASHBOARD.
 
 ## What the professor asks
 
-- 4 to 6 pages. The report has 6 full pages now: only about 4 lines are free at the end. Adding
+- 4 to 6 pages. The report has 6 full pages now: only about 7 lines are free at the end. Adding
   text means cutting text elsewhere. Check the page count after every change, and where the floats
   land: `tab:dash` is defined in the Introdução and the screenshot at the start of the Dashboard
   subsection, so both land next to the dashboard text. A new screenshot with another aspect ratio
@@ -95,7 +95,7 @@ prefix: `Tiago Freitas` and `fc67976@alunos.ciencias.ulisboa.pt`.
 - Numbers: decimal comma (0,20; 72,1~s), thin space for thousands (`53\,724`), non-breaking space
   before units (`6~h`, `15~Wh/km`).
 - Every number must come from the code, the database or the repository docs
-  (`docs/architecture-decisions.md`, `ml/README.md`, `processor/PLAN.md`). Never estimate one. If the
+  (`architecture-decisions.md`, `ml/README.md`, `processor/PLAN.md`). Never estimate one. If the
   code changes, measure again and update the text.
 
 ## LaTeX conventions

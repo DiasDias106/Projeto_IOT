@@ -15,10 +15,12 @@ import queue
 import re
 import threading
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Any, Mapping
+from zoneinfo import ZoneInfo
 
 from . import calc
+from .config import env
 from .contracts import (
     DURATION_TOLERANCE_S,
     MAX_PAYLOAD_BYTES,
@@ -34,8 +36,8 @@ from .threads import QueueConsumer
 
 log = logging.getLogger("T2-worker")
 
-# All dataset timestamps are UTC-04:00 (no DST change between 13 and 22 March). Stored without offset.
-LOCAL_TZ = timezone(timedelta(hours=-4))
+# Time zone of the dataset clock (DATA_TZ in .env). Timestamps are stored in it, without offset.
+LOCAL_TZ = ZoneInfo(env("DATA_TZ"))
 
 STATION_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,16}$")
 RIDE_ID_RE = re.compile(r"^[A-Za-z0-9]{1,32}$")

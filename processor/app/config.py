@@ -1,14 +1,15 @@
-"""Processor configuration, read from environment variables (see docker-compose.yml and .env.example)."""
+"""Processor configuration, read from environment variables: the values are in .env (see .env.example),
+passed by docker-compose.yml. There are no defaults in the code."""
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
 
 
-def _env(name: str, default: str | None = None) -> str:
-    value = os.environ.get(name, default)
+def env(name: str) -> str:
+    value = os.environ.get(name)
     if value is None or value == "":
-        raise RuntimeError(f"Missing environment variable: {name}")
+        raise RuntimeError(f"Missing environment variable: {name} (see .env.example)")
     return value
 
 
@@ -36,24 +37,24 @@ class Config:
     @classmethod
     def from_env(cls) -> "Config":
         return cls(
-            topic_prefix=_env("TOPIC_PREFIX", "idc/fc15"),
-            mqtt_host=_env("MQTT_HOST", "mosquitto"),
-            mqtt_port=int(_env("MQTT_PORT", "1883")),
-            mqtt_user=_env("MQTT_USER"),
-            mqtt_password=_env("MQTT_PASSWORD"),
-            ca_cert=_env("CA_CERT", "/certs/ca.crt"),
-            db_host=_env("DB_HOST", "db"),
-            db_port=int(_env("DB_PORT", "3306")),
-            db_name=_env("DB_NAME", "bikesharing"),
-            db_user=_env("DB_USER"),
-            db_password=_env("DB_PASSWORD"),
-            ml_url=_env("ML_URL", "https://ml:5000"),
-            profile_update_hours=int(_env("PROFILE_UPDATE_HOURS", "6")),
-            summary_interval_s=float(_env("SUMMARY_INTERVAL_S", "2")),
-            dataset_dir=_env("DATASET_DIR", "/dataset"),
-            worker_threads=max(1, int(_env("WORKER_THREADS", "2"))),
-            writer_batch_size=max(1, int(_env("WRITER_BATCH_SIZE", "500"))),
-            writer_flush_s=float(_env("WRITER_FLUSH_S", "0.5")),
+            topic_prefix=env("TOPIC_PREFIX"),
+            mqtt_host=env("MQTT_HOST"),
+            mqtt_port=int(env("MQTT_PORT")),
+            mqtt_user=env("MQTT_USER"),
+            mqtt_password=env("MQTT_PASSWORD"),
+            ca_cert=env("CA_CERT"),
+            db_host=env("DB_HOST"),
+            db_port=int(env("DB_PORT")),
+            db_name=env("DB_NAME"),
+            db_user=env("DB_USER"),
+            db_password=env("DB_PASSWORD"),
+            ml_url=env("ML_URL"),
+            profile_update_hours=int(env("PROFILE_UPDATE_HOURS")),
+            summary_interval_s=float(env("SUMMARY_INTERVAL_S")),
+            dataset_dir=env("DATASET_DIR"),
+            worker_threads=max(1, int(env("WORKER_THREADS"))),
+            writer_batch_size=max(1, int(env("WRITER_BATCH_SIZE"))),
+            writer_flush_s=float(env("WRITER_FLUSH_S")),
         )
 
     # Topics (design-plan.md, section 2)

@@ -13,6 +13,7 @@ cover a time window [start, end):
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -20,9 +21,10 @@ import numpy as np
 import pandas as pd
 
 EARTH_RADIUS_KM = 6371.0088
-EBIKE_WH_PER_KM = 15
-SHORT_S = 60               # under 1 min: false start (undock and re-dock)
-LONG_S = 3 * 3600          # over 3 h: bike not returned properly, or an exceptional ride
+# Same values as the Processor, from .env (see .env.example)
+EBIKE_WH_PER_KM = float(os.environ["EBIKE_WH_PER_KM"])
+SHORT_S = int(os.environ["OUTLIER_SHORT_S"])   # under 1 min: false start (undock and re-dock)
+LONG_S = int(os.environ["OUTLIER_LONG_S"])     # over 3 h: bike not returned properly, or an exceptional ride
 
 
 

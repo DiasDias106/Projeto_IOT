@@ -5,6 +5,7 @@ the cluster sizes; for the usage model it also shows where the stations of the f
 Run from ml/ (python tools/k_choice.py) or in the ml image (see ml/README.md).
 """
 import json
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +17,14 @@ from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# Settings of the app: from .env on the host (.env.example if there is none); in the image, from Compose
+_root = Path(__file__).resolve().parents[2]
+_env_file = _root / ".env" if (_root / ".env").exists() else _root / ".env.example"
+if _env_file.exists():
+    for _line in _env_file.read_text(encoding="utf-8").splitlines():
+        _key, _sep, _value = _line.partition("=")
+        if _sep and _value and not _line.lstrip().startswith("#"):
+            os.environ.setdefault(_key.strip(), _value.strip())
 from app import data, station_profiles as sp  # noqa: E402
 
 DATASET = Path(__file__).resolve().parents[2] / "dataset-IdC-2627"

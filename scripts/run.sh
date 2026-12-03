@@ -15,6 +15,14 @@ say()  { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die()  { printf '\033[31m[x] %s\033[0m\n' "$*" >&2; exit 1; }
 
 [ -f .env ] || die ".env not found. Run: bash scripts/setup.sh"
+# A .env made before .env.example gained new settings: setup.sh adds them (it keeps the existing values)
+missing=""
+while IFS= read -r key; do grep -q "^$key=" .env || missing="$missing $key"; done \
+  < <(sed -n 's/^\([A-Z0-9_]*\)=.*/\1/p' .env.example)
+[ -z "$missing" ] || die ".env lacks:$missing. Run: bash scripts/setup.sh --no-install"
+env_value() { sed -n "s/^$1=//p" .env | head -n 1; }
+MQTT_PORT="$(env_value MQTT_PORT)"
+NODERED_PORT="$(env_value NODERED_PORT)"
 
 # Always the user's own docker (never sudo): one engine, so the stack is never split across two.
 DOCKER="docker"
@@ -27,7 +35,7 @@ port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 check_ports() {
   local running port svc
   running="$(compose ps --services --status running 2>/dev/null || true)"
-  for pair in 1883:mosquitto 1880:nodered; do
+  for pair in "$MQTT_PORT:mosquitto" "$NODERED_PORT:nodered"; do
     port="${pair%%:*}" svc="${pair##*:}"
     if port_busy "$port" && ! grep -qx "$svc" <<<"$running"; then
       die "Port $port is already in use by another program. Find it with: sudo ss -ltnp 'sport = :$port' (a local mosquitto: sudo systemctl disable --now mosquitto)."
@@ -60,14 +68,14 @@ print_urls() {
   [ -d .venv/Scripts ] && venv=". .venv/Scripts/activate"
   cat <<EOF
 
-  Dashboard (Client 2):  https://localhost:1880/ui
-  Node-RED editor:       https://localhost:1880/   (user admin, password printed by setup.sh)
-  MQTT broker (TLS):     mqtts://localhost:1883    (Client 1 connects here)
+  Dashboard (Client 2):  https://localhost:$NODERED_PORT/ui
+  Node-RED editor:       https://localhost:$NODERED_PORT/   (user $(env_value NODERED_ADMIN_USER), password printed by setup.sh)
+  MQTT broker (TLS):     mqtts://localhost:$MQTT_PORT    (Client 1 connects here)
 
   The browser warns about the certificate: import certs/ca.crt, or accept the warning.
 
-  Replay stage 2 (Client 1), in another terminal:
-    $venv && python client1/publisher.py --speed 600
+  Replay stage 2 (Client 1), in another terminal (speed: REPLAY_SPEED in .env):
+    $venv && python client1/publisher.py
 EOF
 }
 

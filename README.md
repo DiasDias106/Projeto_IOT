@@ -1,179 +1,197 @@
-# Bike-Sharing Infrastructure Management
+# IoT 2026/27 project, group 15
 
-IoT platform that monitors and analyses the Citi Bike network in Jersey City and Hoboken.
+Francisco Dias (fc68462), Luís Lima (fc62214), Tiago Freitas (fc67976).
 
-## Team (Internet of Things 2026/27, FCUL, group 15.)
+This file explains how to install, run and test the platform. How it works (dashboard pages, MQTT topics,
+database, data quality): [HOW-IT-WORKS.md](HOW-IT-WORKS.md). Design decisions and their evidence:
+[architecture-decisions.md](architecture-decisions.md).
 
-| Name | Student number |
-|---|---|
-| Francisco Dias | fc68462 |
-| Luís Lima | fc62214 |
-| Tiago Freitas | fc67976 |
+## What you need
 
+- **Linux or macOS:** nothing. `setup.sh` installs Git, OpenSSL, Python and Docker if they are missing
+  (Fedora, Debian/Ubuntu, Arch, macOS with Homebrew).
+- **Windows:** install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (and start it),
+  [Python 3.12+](https://www.python.org/downloads/) and [Git for Windows](https://git-scm.com/download/win).
+  Run every command below in **Git Bash**.
+- Ports **1883** (MQTT) and **1880** (dashboard) free on the host.
 
-## Architecture
+## 1. Install (once)
 
-Docker Compose services on one private network. Every connection uses TLS, with certificates signed by the group's own CA.
-
-| Service | Technology | Role | Host port |
-|---|---|---|---|
-| `client1` | Python, paho-mqtt (runs on the host) | Replays `stage2_online.jsonl` (waits `Δts / speed`, QoS 1, reconnects) | none |
-| `mosquitto` | Eclipse Mosquitto | MQTT broker, user and password, ACL per client | 1883 (TLS) |
-| `processor` | Python, paho-mqtt, mysql-connector | Loads stage 1, validates, computes distance, kWh and cost, stores, notifies | none |
-| `db` | MySQL 8.4 | Storage. Only the processor writes data | none |
-| `ml` | Flask, scikit-learn, joblib | Station and trip profiles from the course notebooks (K-Means), anomalous stations ([ml/README.md](ml/README.md)) | none |
-| `nodered` | Node-RED + dashboard | Operator dashboard, editor login | 1880 (HTTPS) |
-
-Full design: [design-plan.md](design-plan.md). Processor details: [processor/PLAN.md](processor/PLAN.md). Architecture decisions (for the report): [docs/architecture-decisions.md](docs/architecture-decisions.md).
-
-## Install
-
-Linux (Fedora, Debian/Ubuntu, Arch), macOS or Git Bash on Windows:
+In the project folder:
 
 ```bash
-git clone https://github.com/DiasDias106/Projeto_IOT.git
-cd Projeto_IOT
 bash scripts/setup.sh
 ```
 
-`setup.sh` installs git, openssl, Python and Docker with Compose when they are missing. It then creates `certs/`, `.env` and `.venv`. It prints the Node-RED editor password once: save it. You can run it again safely, because it only adds what is missing. On Windows, install Docker Desktop and Python 3.12+ first.
+It creates the TLS certificates (`certs/`), the settings file with random passwords (`.env`) and a Python
+environment (`.venv`). At the end it prints the **Node-RED editor password once: save it.**
+Running it again is safe: it only adds what is missing.
 
-Options: `--start` also starts the services (`scripts/run.sh`), and `--reset` deletes the database volume first (all data).
-
-## Run
-
-Order: start the services (the processor loads stage 1 by itself), open the dashboard (Client 2), then start Client 1.
+## 2. Start the services
 
 ```bash
-bash scripts/run.sh             # start, wait until ready, print the URLs
-bash scripts/run.sh restart     # restart, wait, print the URLs
-bash scripts/run.sh status      # state of the services and the URLs
-bash scripts/run.sh stop        # stop (data kept)
-bash scripts/run.sh logs processor
+bash scripts/run.sh
 ```
 
-On the first start the processor loads stage 1 (about 5 s) and asks the ML service to train the profiles (about 10 s). A restart does not load it again. During stage 2 the profiles are updated every 6 h of event time.
+It starts the five Docker services and waits until they are ready. The first time it builds the images and
+loads stage 1, which takes about 2 minutes. Then it prints the addresses.
 
-Replay stage 2 (Client 1) in another terminal:
+## 3. Open the dashboard
 
-```bash
-. .venv/bin/activate                    # Windows: .venv\Scripts\activate
-python client1/publisher.py --speed 600  # 600 = 10 h of data per minute (about 7 min); 0 = no waiting
-```
+- Dashboard: https://localhost:1880/ui
+- Node-RED editor: https://localhost:1880 (user `admin`, password from step 1)
 
-After a `git pull`, run `bash scripts/run.sh restart`: Node-RED reads `flows.json` only at start. After a schema change (`db/init/`), recreate the database with `docker compose down -v`. This deletes the data.
+The browser warns about the certificate, because the group's own CA signs it. Accept the warning, or import
+`certs/ca.crt` into the browser.
 
-## Dashboard
+## 4. Replay stage 2 (Client 1)
 
-https://localhost:1880/ui. The editor is at https://localhost:1880 (user `admin`). The browser warns about the certificate because the group CA signs it: import `certs/ca.crt` into the browser, or accept the warning.
-
-| Tab | Content | Source |
-|---|---|---|
-| Historical Analytics | trip volume (member / casual), energy, duration by user type, time of day (night 00-06, morning 06-12, afternoon 12-18, evening 18-24), revenue, and a sortable table of every station: departures, arrivals, net flow, casual and e-bike share, occupancy, share of time empty and full. Filters: dates, quality flag and granularity (hourly, daily, day of week or hour of day, the last two as an average per day) | MySQL, refreshed every 60 s and on Apply |
-| Live Operations | bikes in use, bikes and e-bikes available, stations empty / full now, stage 2 energy and duration; trips, energy and duration per hour over the last 24 h of event time; alerts (empty or full for more than 1 h, high demand in the last 3 h, no departure in 24 h); occupancy tiles for all 83 stations | `internal/live_summary` and `internal/status/<id>` (every 2 s), MySQL every 10 s |
-| Station Profiles | station map coloured by profile (black: last status flagged); profile table with automatic descriptions; anomalous stations (Isolation Forest); stations per profile and silhouette per training; stations that changed profile | `internal/status/<id>` + `station_clusters`, every 30 s |
-
-## MQTT topics
-
-| Topic | Publisher | Subscriber |
-|---|---|---|
-| `idc/fc15/status/<station_id>` | client1 | processor |
-| `idc/fc15/trips/started` | client1 | processor |
-| `idc/fc15/trips/ended` | client1 | processor |
-| `idc/fc15/internal/live_summary` | processor, every 2 s | nodered |
-| `idc/fc15/internal/status/<station_id>` | processor, retained | nodered |
-
-## Database
-
-Schema: [db/init/01_schema.sql](db/init/01_schema.sql). Users: [db/init/02_users.sh](db/init/02_users.sh). All users must use TLS. The `processor` user writes the data, `ml` reads everything and writes only the profiles (`station_clusters`, `trip_profiles`), and `nodered` only reads.
-
-| Table / view | Content |
-|---|---|
-| `stations` | 83 reference stations |
-| `station_status` | one row per status message (`seq` unique), with `quality_flag` |
-| `trips` | created at `trip_started`, completed at `trip_ended`, with distance, kWh, cost and `quality_flag` |
-| `station_clusters` | one set of rows per profile update, key `(station_id, trained_at)`: usage, operation and rhythm profile, features, anomaly score |
-| `trip_profiles` | profile of each completed trip |
-| `rejected_messages` | messages that cannot be stored, with the raw payload and the reason |
-| `ingest_log` | dataset files loaded to the end |
-| `v_data_quality` | issues per station: shows which sensors send bad data |
-
-## Data quality
-
-Invalid data is never deleted.
-
-- **Flagged in place.** Trips, first match wins: `MISSING_END` > `MISSING_START` > `INVALID_DURATION` > `OUT_OF_AREA` > `OUTLIER_SHORT` (< 60 s) > `OUTLIER_LONG` (> 3 h) > `OK`. Trips still open after 3 h become `NEVER_ENDED`. Station status: `NEGATIVE_COUNT` > `EBIKES_GT_BIKES` > `OVER_CAPACITY` > `OK`.
-- **Rejected** (cannot fit the table): `INVALID_JSON`, `MISSING_FIELD`, `INVALID_VALUE`, `UNKNOWN_STATION`, `TOPIC_MISMATCH` and others, stored in `rejected_messages`.
-
-Dashboard queries use `WHERE quality_flag = 'OK'`.
-
-## Node-RED connections
-
-Credentials come from the container's environment. `settings.js` writes `flows_cred.json` at every start with only the references `${MQTT_USER}`, `${MQTT_PASSWORD}`, `${DB_USER}` and `${DB_PASSWORD}`. No password is stored in the flows, and nothing needs to be typed in the editor. Before you click *Deploy*, reload any editor tab that was open before a restart, or the old flows overwrite `flows.json`.
-
-- **MQTT** (`mqtt in` node): server `mosquitto`, port `1883`, *Use TLS* with CA `/certs/ca.crt` and *Verify server certificate*. It can only subscribe to `idc/fc15/internal/#`.
-- **MySQL** (`Stackhero-MySQL` node): host `db`, port `3306`, database `bikesharing`, *Encrypt connection*. The SQL goes in `msg.topic`, the parameters in `msg.payload`. `node-red-node-mysql` does not support TLS, so it cannot be used.
-
-## Troubleshooting
-
-| Symptom | Fix |
-|---|---|
-| `port 1883` or `1880` already in use | another program uses it: `sudo ss -ltnp 'sport = :1883'` (a local mosquitto: `sudo systemctl disable --now mosquitto`) |
-| ports in use, but `docker ps` shows nothing | two Docker engines (Docker Desktop and the system one): `docker context use default` |
-| `Access denied for user ''` in Node-RED | Node-RED runs old flows: `bash scripts/run.sh restart`. `docker compose logs` also shows old lines: add `--since 5m` |
-| dashboard empty | wait up to 60 s after start, or check `bash scripts/run.sh logs nodered` |
-| `CERTIFICATE_VERIFY_FAILED` | certificates from an older version: `bash scripts/setup.sh --no-install` regenerates them |
-
-## Tests and tools
+In a **second terminal**, in the project folder:
 
 ```bash
 . .venv/bin/activate
-pip install -r processor/requirements.txt
-(cd processor && python -m pytest tests)               # 57 unit tests
-python scripts/eda_offline.py                          # stage 1 cleaning statistics for the report
-python scripts/infra_tests.py security                 # broker TLS, authentication and ACL
-python scripts/infra_tests.py listen --expect 19856    # with: python client1/publisher.py --speed 0
 ```
 
-ML tests (11, compared with the course notebooks) and the notebooks themselves: [ml/README.md](ml/README.md).
-
-## Report (LaTeX)
-
-The report is in `latex/` (`main.tex`). If the compiled PDF has formatting problems (for example, tables or references in the wrong place), run the full build from `latex/`:
+On Windows (Git Bash) the activation is `. .venv/Scripts/activate`. Then:
 
 ```bash
-cd latex
+python client1/publisher.py
+```
+
+At the default speed (600×, set in `.env`) the three days take about 7 minutes. The dashboard updates
+while it runs. `--speed 0` sends without waiting.
+
+## 5. Stop, restart, start over
+
+| Command | What it does |
+|---|---|
+| `bash scripts/run.sh stop` | stops the services; the data is kept |
+| `bash scripts/run.sh` | starts them again |
+| `bash scripts/run.sh status` | shows the state of the services and the addresses |
+| `bash scripts/run.sh logs processor` | follows the logs of one service (`mosquitto`, `db`, `ml`, `processor`, `nodered`) |
+| `bash scripts/setup.sh --reset` | **deletes all the data** and starts from zero (stage 1 is loaded again) |
+
+## Tests
+
+All test commands run from the project folder, with the Python environment active (step 4).
+
+### Before the first test (once)
+
+```bash
+pip install -r processor/requirements.txt
+```
+
+### Processor unit tests (services not needed)
+
+57 tests: distance, energy and cost calculations, validation of every message type, quality flags, and
+one test that runs all 73,580 dataset messages through the validation.
+
+```bash
+cd processor
+python -m pytest tests
+cd ..
+```
+
+Expected: `57 passed`.
+
+### ML tests (Docker needed; services not needed)
+
+11 tests: the ML service gives the same tables, profiles and silhouette as the course notebooks, and the
+saved models give the same results. They run inside the `ml` image:
+
+```bash
+docker compose run --rm --no-deps -v "$PWD/ml/tests:/srv/tests:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" ml sh -c "pip install -q --root-user-action=ignore pytest && python -m pytest -q -p no:cacheprovider tests"
+```
+
+Expected: `11 passed`.
+
+### Broker security (services running)
+
+10 checks: wrong password, anonymous client and plain MQTT without TLS are refused, a client without the
+group CA does not trust the broker, and every user can only use its own topics (ACL).
+
+```bash
+python scripts/infra_tests.py security
+```
+
+Expected: `10/10 tests passed`.
+
+### Message delivery of stage 2 (services running, two terminals)
+
+A test subscriber counts every stage 2 message that reaches the broker, while Client 1 sends them as fast
+as possible. This also stores stage 2 in the database, like a normal replay.
+
+Terminal 1, start the counter first:
+
+```bash
+python scripts/infra_tests.py listen --expect 19856
+```
+
+Terminal 2, then send stage 2:
+
+```bash
+python client1/publisher.py --speed 0
+```
+
+Terminal 1 stops 20 s after the last message. Expected: `[PASS] expected 19856 unique seq`.
+
+### Stage 1 data analysis (optional, services not needed)
+
+Prints the cleaning statistics of stage 1 (flags, rejected messages, duration percentiles):
+
+```bash
+python scripts/eda_offline.py
+```
+
+## Settings
+
+Every setting is in `.env`: ports, users and passwords, topic prefix, intervals, data thresholds, tariff
+and energy assumptions, time zone. `.env.example` explains each one; the code has no other values.
+After changing a value, run `bash scripts/run.sh` again. The database users and passwords are created
+only with the database: after changing them, run `bash scripts/setup.sh --reset`.
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| port 1883 or 1880 already in use | another program uses it. Find it with `sudo ss -ltnp 'sport = :1883'` (a local mosquitto: `sudo systemctl disable --now mosquitto`), or change `MQTT_PORT` / `NODERED_PORT` in `.env` |
+| ports in use, but `docker ps` shows nothing | two Docker engines (Docker Desktop and the system one): `docker context use default` |
+| `.env lacks: ...` when starting | `.env` is older than the code: `bash scripts/setup.sh --no-install` adds the new settings |
+| `Access denied for user ''` in Node-RED | Node-RED runs old flows: `bash scripts/run.sh restart` |
+| dashboard empty | wait up to 60 s after the start, or check `bash scripts/run.sh logs nodered` |
+| `CERTIFICATE_VERIFY_FAILED` | certificates from an older version: `bash scripts/setup.sh --no-install` makes new ones |
+| changes in `db/init/` have no effect | the schema is created only with the database: `bash scripts/setup.sh --reset` |
+
+## Project folders
+
+```
+docker-compose.yml          the five services
+.env.example                every setting, explained (setup.sh copies it to .env)
+README.md                   this file: install, run, test
+HOW-IT-WORKS.md             dashboard, topics, database, data quality, dataset
+architecture-decisions.md   design decisions and their evidence
+design-plan.md              original design
+scripts/                    setup.sh, run.sh, infrastructure tests, certificates, EDA
+certs/                      TLS certificates (made by setup.sh, never in git)
+mosquitto/config/           broker configuration, ACL, start script
+db/init/                    SQL schema and database users
+processor/                  Processor (app/), unit tests (tests/), PLAN.md
+ml/                         ML service (app/), course notebooks, tests, README.md
+nodered/data/               Node-RED settings and flows (the dashboard)
+client1/                    Client 1, the stage 2 publisher (runs on the host)
+dataset-IdC-2627/           stations and the two stages of the dataset
+latex/                      the report (main.tex)
+```
+
+## Report
+
+The report is `latex/main.tex`. To build the PDF, from `latex/`:
+
+```bash
 pdflatex main.tex
 bibtex main
 pdflatex main.tex
 pdflatex main.tex
 ```
 
-The report has no references, so `bibtex` prints "I found no \citation commands": that is expected, and the two `pdflatex` runs after it still fix the layout.
-
-## Repository layout
-
-```
-docker-compose.yml      the cloud services
-.env.example            variables (setup.sh creates .env from it)
-design-plan.md          solution design
-docs/architecture-decisions.md   architecture decisions and their evidence (for the report)
-scripts/                setup, run, certificates, .env, EDA, infrastructure tests, mock data
-certs/                  TLS certificates (generated locally, never committed)
-mosquitto/config/       mosquitto.conf, acl, entrypoint.sh
-db/init/                SQL schema and users (run on the first start only)
-processor/              processor (app/), plan (PLAN.md), unit tests (tests/)
-ml/                     ML service (app/), course notebooks (notebooks/), tests (tests/)
-nodered/data/           settings.js (HTTPS, login) and flows.json (dashboard)
-client1/                stage 2 publisher (runs on the host)
-dataset-IdC-2627/       stations.json, stage1_offline.jsonl, stage2_online.jsonl
-```
-
-## Dataset
-
-Citi Bike open data, 13 to 22 March 2024, 83 stations (53 in Jersey City, 30 in Hoboken). Timestamps are local time (UTC−04:00).
-
-| File | Period | Messages |
-|---|---|---|
-| `stage1_offline.jsonl` | 13–19 March | 53,724 (`seq` 1–53,724) |
-| `stage2_online.jsonl` | 20–22 March | 19,856 (`seq` 53,725–73,580) |
+Or `latexmk -pdf main.tex`. Packages and editor setup: [latex/AGENTS.md](latex/AGENTS.md).

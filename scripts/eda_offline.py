@@ -4,6 +4,8 @@ Calibrates the outlier thresholds and gives the cleaning statistics for the repo
 message through the Processor's own validation (processor/app/worker.py), so the counts match
 what ends up in MySQL.
 
+The thresholds come from .env (or .env.example when there is no .env yet).
+
 Usage (standard library only, no services needed):
     python scripts/eda_offline.py                       # stage 1
     python scripts/eda_offline.py --file dataset-IdC-2627/stage2_online.jsonl
@@ -13,6 +15,7 @@ from __future__ import annotations
 import argparse
 import bisect
 import json
+import os
 import statistics
 import sys
 from collections import Counter, defaultdict
@@ -21,6 +24,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "processor"))
+
+# Settings of the Processor modules: from .env, as in the containers (variables already set win)
+_env_file = ROOT / ".env" if (ROOT / ".env").exists() else ROOT / ".env.example"
+for _line in _env_file.read_text(encoding="utf-8").splitlines():
+    _key, _sep, _value = _line.partition("=")
+    if _sep and _value and not _line.lstrip().startswith("#"):
+        os.environ.setdefault(_key.strip(), _value.strip())
 
 from app.contracts import OUTLIER_LONG_S, OUTLIER_SHORT_S, RawMessage  # noqa: E402
 from app.worker import StationInfo, parse  # noqa: E402

@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from .config import env
+
 MessageType = Literal["station_status", "trip_started", "trip_ended"]
 RecordKind = Literal["station_status", "trip_started", "trip_ended", "rejected"]
 Source = Literal["stage1", "mqtt"]
@@ -62,10 +64,11 @@ REJECT_REASONS: tuple[str, ...] = (
     "INVALID_VALUE", "UNKNOWN_STATION", "TOPIC_MISMATCH", "DB_REJECTED",
 )
 
-OUTLIER_SHORT_S = 60                  # Citi Bike removes trips under 60 s as false starts
-OUTLIER_LONG_S = 3 * 60 * 60
-DURATION_TOLERANCE_S = 60             # duration_s vs ended_at - started_at
-MAX_PAYLOAD_BYTES = 64 * 1024         # larger payloads are rejected before parsing (and stored truncated)
+# Thresholds, from .env (see .env.example for their meaning)
+OUTLIER_SHORT_S = int(env("OUTLIER_SHORT_S"))            # Citi Bike removes trips under 60 s as false starts
+OUTLIER_LONG_S = int(env("OUTLIER_LONG_S"))
+DURATION_TOLERANCE_S = int(env("DURATION_TOLERANCE_S"))  # duration_s vs ended_at - started_at
+MAX_PAYLOAD_BYTES = int(env("MAX_PAYLOAD_BYTES"))        # larger payloads are rejected before parsing (and stored truncated)
 
 
 @dataclass

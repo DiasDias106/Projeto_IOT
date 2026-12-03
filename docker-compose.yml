@@ -1,12 +1,32 @@
 # Bike-sharing platform (IdC 2026/27, group 15). See design-plan.md.
 # Before starting: bash scripts/setup.sh (creates .env and the certificates)
+# Every value below comes from .env; only the paths inside the containers are fixed here.
 name: bikesharing
+
+# Data rules and assumptions shared by the Processor and the ML service (see .env.example)
+x-data-rules: &data-rules
+  DATA_TZ: ${DATA_TZ}
+  OUTLIER_SHORT_S: ${OUTLIER_SHORT_S}
+  OUTLIER_LONG_S: ${OUTLIER_LONG_S}
+  DURATION_TOLERANCE_S: ${DURATION_TOLERANCE_S}
+  MAX_PAYLOAD_BYTES: ${MAX_PAYLOAD_BYTES}
+  EBIKE_WH_PER_KM: ${EBIKE_WH_PER_KM}
+  MEMBER_INCLUDED_MIN: ${MEMBER_INCLUDED_MIN}
+  MEMBER_EXTRA_PER_MIN_USD: ${MEMBER_EXTRA_PER_MIN_USD}
+  CASUAL_UNLOCK_USD: ${CASUAL_UNLOCK_USD}
+  CASUAL_INCLUDED_MIN: ${CASUAL_INCLUDED_MIN}
+  CASUAL_EXTRA_PER_MIN_USD: ${CASUAL_EXTRA_PER_MIN_USD}
+  EBIKE_SURCHARGE_MEMBER_PER_MIN_USD: ${EBIKE_SURCHARGE_MEMBER_PER_MIN_USD}
+  EBIKE_SURCHARGE_CASUAL_PER_MIN_USD: ${EBIKE_SURCHARGE_CASUAL_PER_MIN_USD}
 
 services:
   mosquitto:
     image: eclipse-mosquitto:2.0.20
     entrypoint: ["/bin/sh", "/mosquitto/config/entrypoint.sh"]
     environment:
+      # entrypoint.sh writes the listener port and the ACL (users and topic prefix) from these
+      MQTT_PORT: ${MQTT_PORT}
+      TOPIC_PREFIX: ${TOPIC_PREFIX}
       MQTT_CLIENT1_USER: ${MQTT_CLIENT1_USER:?set it in .env (run scripts/setup.sh)}
       MQTT_CLIENT1_PASSWORD: ${MQTT_CLIENT1_PASSWORD:?set it in .env (run scripts/setup.sh)}
       MQTT_PROCESSOR_USER: ${MQTT_PROCESSOR_USER:?set it in .env (run scripts/setup.sh)}
@@ -20,10 +40,10 @@ services:
       - ./certs/mosquitto.key:/certs/server.key:ro
       - mosquitto_data:/mosquitto/data
     ports:
-      - "1883:1883"   # MQTT over TLS
+      - "${MQTT_PORT}:${MQTT_PORT}"   # MQTT over TLS
     healthcheck:
       # Real TLS connection with authentication; reads the retained $SYS topic and exits on the first message
-      test: ["CMD-SHELL", "mosquitto_sub -h localhost -p 1883 --cafile /certs/ca.crt -u \"$$MQTT_PROCESSOR_USER\" -P \"$$MQTT_PROCESSOR_PASSWORD\" -t '$$SYS/broker/uptime' -C 1 -W 5 > /dev/null"]
+      test: ["CMD-SHELL", "mosquitto_sub -h localhost -p $$MQTT_PORT --cafile /certs/ca.crt -u \"$$MQTT_PROCESSOR_USER\" -P \"$$MQTT_PROCESSOR_PASSWORD\" -t '$$SYS/broker/uptime' -C 1 -W 5 > /dev/null"]
       interval: 10s
       timeout: 10s
       retries: 10
@@ -33,6 +53,7 @@ services:
   db:
     image: mysql:8.4
     command:
+      - --port=${DB_PORT}
       - --ssl-ca=/certs/ca.crt
       - --ssl-cert=/certs/server.crt
       - --ssl-key=/certs/server.key
@@ -54,7 +75,7 @@ services:
       - db_data:/var/lib/mysql
     healthcheck:
       # TCP (127.0.0.1), not the socket: during initialisation the temporary server does not open TCP
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -P ${DB_PORT} -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -63,6 +84,8 @@ services:
   ml:
     build: ./ml
     environment:
+      <<: *data-rules
+      ML_PORT: ${ML_PORT}
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
       DB_NAME: ${DB_NAME}
@@ -81,7 +104,7 @@ services:
       db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import ssl,urllib.request; urllib.request.urlopen('https://ml:5000/health', context=ssl.create_default_context(cafile='/certs/ca.crt'), timeout=3)"]
+      test: ["CMD", "python", "-c", "import ssl,urllib.request; urllib.request.urlopen('https://${ML_HOST}:${ML_PORT}/health', context=ssl.create_default_context(cafile='/certs/ca.crt'), timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -91,6 +114,7 @@ services:
   processor:
     build: ./processor
     environment:
+      <<: *data-rules
       TOPIC_PREFIX: ${TOPIC_PREFIX}
       MQTT_HOST: ${MQTT_HOST}
       MQTT_PORT: ${MQTT_PORT}
@@ -101,12 +125,12 @@ services:
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_PROCESSOR_USER}
       DB_PASSWORD: ${DB_PROCESSOR_PASSWORD}
-      ML_URL: ${ML_URL}
-      PROFILE_UPDATE_HOURS: ${PROFILE_UPDATE_HOURS:-6}
+      ML_URL: https://${ML_HOST}:${ML_PORT}
+      PROFILE_UPDATE_HOURS: ${PROFILE_UPDATE_HOURS}
       SUMMARY_INTERVAL_S: ${SUMMARY_INTERVAL_S}
-      WORKER_THREADS: ${WORKER_THREADS:-2}
-      WRITER_BATCH_SIZE: ${WRITER_BATCH_SIZE:-500}
-      WRITER_FLUSH_S: ${WRITER_FLUSH_S:-0.5}
+      WORKER_THREADS: ${WORKER_THREADS}
+      WRITER_BATCH_SIZE: ${WRITER_BATCH_SIZE}
+      WRITER_FLUSH_S: ${WRITER_FLUSH_S}
       CA_CERT: /certs/ca.crt
       DATASET_DIR: /dataset
     volumes:
@@ -124,7 +148,8 @@ services:
   nodered:
     build: ./nodered
     environment:
-      TZ: America/New_York
+      TZ: ${DATA_TZ}
+      NODERED_PORT: ${NODERED_PORT}
       # Node.js trusts the group CA: verified TLS to MySQL and MQTT
       NODE_EXTRA_CA_CERTS: /certs/ca.crt
       NODERED_ADMIN_USER: ${NODERED_ADMIN_USER}
@@ -134,13 +159,24 @@ services:
       MQTT_PASSWORD: ${MQTT_NODERED_PASSWORD}
       DB_USER: ${DB_NODERED_USER}
       DB_PASSWORD: ${DB_NODERED_PASSWORD}
+      # Used in flows.json as ${...} (broker, database, topics) and shown on System Health
+      MQTT_HOST: ${MQTT_HOST}
+      MQTT_PORT: ${MQTT_PORT}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
+      TOPIC_PREFIX: ${TOPIC_PREFIX}
+      TOPIC_LIVE_SUMMARY: ${TOPIC_PREFIX}/internal/live_summary
+      TOPIC_INTERNAL_STATUS: ${TOPIC_PREFIX}/internal/status/+
+      SUMMARY_INTERVAL_S: ${SUMMARY_INTERVAL_S}
+      PROFILE_UPDATE_HOURS: ${PROFILE_UPDATE_HOURS}
     volumes:
       - ./nodered/data:/data
       - ./certs/ca.crt:/certs/ca.crt:ro
       - ./certs/nodered.crt:/certs/server.crt:ro
       - ./certs/nodered.key:/certs/server.key:ro
     ports:
-      - "1880:1880"   # dashboard e editor (HTTPS)
+      - "${NODERED_PORT}:${NODERED_PORT}"   # dashboard and editor (HTTPS)
     depends_on:
       mosquitto:
         condition: service_healthy

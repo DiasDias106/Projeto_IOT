@@ -24,7 +24,7 @@ from .service import ProfileService
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 log = logging.getLogger(__name__)
 app = Flask(__name__)
-service = ProfileService(ModelStore(os.environ.get("MODEL_DIR", "/srv/models")))
+service = ProfileService(ModelStore(os.environ["MODEL_DIR"]))
 _busy = threading.Lock()   # one training or assignment at a time
 
 
@@ -81,8 +81,7 @@ def models():
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
-        port=5000,
-        ssl_context=(os.environ.get("TLS_CERT", "/certs/server.crt"),
-                     os.environ.get("TLS_KEY", "/certs/server.key")),
+        port=int(os.environ["ML_PORT"]),
+        ssl_context=(os.environ["TLS_CERT"], os.environ["TLS_KEY"]),
         threaded=True,
     )

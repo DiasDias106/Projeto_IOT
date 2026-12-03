@@ -1,4 +1,4 @@
-// Node-RED: HTTPS on port 1880 and editor login (design-plan.md, section 1).
+// Node-RED: HTTPS on port NODERED_PORT (.env) and editor login (design-plan.md, section 1).
 // Sensitive values come from .env through docker-compose.yml.
 const fs = require("fs");
 const path = require("path");
@@ -27,7 +27,7 @@ const path = require("path");
 })();
 
 module.exports = {
-    uiPort: 1880,
+    uiPort: Number(process.env.NODERED_PORT),   // from .env (docker-compose.yml)
     flowFile: "flows.json",
     flowFilePretty: true,
 
@@ -49,7 +49,7 @@ module.exports = {
         }],
     },
 
-    // Dashboard at https://localhost:1880/ui
+    // Dashboard at https://localhost:<NODERED_PORT>/ui
     ui: { path: "ui" },
 
     // Available in function nodes as env.get("...") or in fields as ${...}

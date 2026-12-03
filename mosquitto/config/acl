@@ -1,20 +1,21 @@
 # ACL per client (group 15). See design-plan.md, section 2.
+# entrypoint.sh replaces the ${...} names with the values in .env before the broker starts.
 
 # Client 1: stations (stage 2 publisher)
-user client1
-topic write idc/fc15/status/+
-topic write idc/fc15/trips/started
-topic write idc/fc15/trips/ended
+user ${MQTT_CLIENT1_USER}
+topic write ${TOPIC_PREFIX}/status/+
+topic write ${TOPIC_PREFIX}/trips/started
+topic write ${TOPIC_PREFIX}/trips/ended
 
 # Processor: receives the station data and publishes the internal topics
-user processor
-topic read idc/fc15/status/+
-topic read idc/fc15/trips/started
-topic read idc/fc15/trips/ended
-topic write idc/fc15/internal/#
+user ${MQTT_PROCESSOR_USER}
+topic read ${TOPIC_PREFIX}/status/+
+topic read ${TOPIC_PREFIX}/trips/started
+topic read ${TOPIC_PREFIX}/trips/ended
+topic write ${TOPIC_PREFIX}/internal/#
 # Used by the broker container healthcheck
 topic read $SYS/broker/uptime
 
 # Node-RED: reads the internal topics only
-user nodered
-topic read idc/fc15/internal/#
+user ${MQTT_NODERED_USER}
+topic read ${TOPIC_PREFIX}/internal/#

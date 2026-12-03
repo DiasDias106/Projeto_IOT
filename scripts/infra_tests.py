@@ -24,10 +24,12 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
+if not (ROOT / ".env").exists():
+    sys.exit(".env not found: run 'bash scripts/setup.sh' first")
 CA = str(ROOT / "certs" / "ca.crt")
-HOST = os.environ.get("CLIENT1_MQTT_HOST", "localhost")
-PORT = int(os.environ.get("MQTT_PORT", "1883"))
-PREFIX = os.environ.get("TOPIC_PREFIX", "idc/fc15")
+HOST = os.environ["CLIENT1_MQTT_HOST"]
+PORT = int(os.environ["MQTT_PORT"])
+PREFIX = os.environ["TOPIC_PREFIX"]
 
 
 def creds(who: str) -> tuple[str, str]:
@@ -118,7 +120,7 @@ def run_security() -> int:
     r = try_connect(None, None)
     check("anonymous connection is refused", r.startswith("refused"), r)
     r = plain_tcp_probe()
-    check("MQTT without TLS on port 1883 is not accepted", "BAD" not in r, r)
+    check(f"MQTT without TLS on port {PORT} is not accepted", "BAD" not in r, r)
     r = try_connect(u, p, ca=ssl.get_default_verify_paths().cafile or None)
     check("client without the group CA does not trust the broker", r != "ok", r)
 
@@ -130,8 +132,8 @@ def run_security() -> int:
           acl_check("PROCESSOR", f"{PREFIX}/internal/live_summary", "NODERED", f"{PREFIX}/internal/#"))
     check("ACL: nodered CANNOT read the station data",
           not acl_check("CLIENT1", f"{PREFIX}/trips/started", "NODERED", f"{PREFIX}/trips/#"))
-    check("ACL: client1 CANNOT publish outside idc/fc15",
-          not acl_check("CLIENT1", "idc/fc99/status/X", "PROCESSOR", "#"))
+    check(f"ACL: client1 CANNOT publish outside {PREFIX}",
+          not acl_check("CLIENT1", f"{PREFIX}-other/status/X", "PROCESSOR", "#"))
 
     print(f"\n{sum(results)}/{len(results)} tests passed")
     return 0 if all(results) else 1

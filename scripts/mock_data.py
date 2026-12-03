@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
-import math
 import os
 import random
 import subprocess
@@ -29,42 +28,17 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
-
-
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    if lat1 == lat2 and lon1 == lon2:
-        return 0.0
-    R = 6371.0
-    dlat = math.radians(lat2 - lat1)
-    dlon = math.radians(lon2 - lon1)
-    a = (math.sin(dlat / 2.0) ** 2 +
-         math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2.0) ** 2)
-    c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
-    return round(R * c, 3)
-
-
-def calc_cost(member_casual: str, rideable_type: str, duration_s: int) -> float:
-    mins = math.ceil(duration_s / 60.0)
-    cost = 0.0
-    if member_casual == "member":
-        if mins > 45:
-            cost += (mins - 45) * 0.20
-        if rideable_type == "electric_bike":
-            cost += mins * 0.25
-    else:  # casual
-        cost += 4.50
-        if mins > 30:
-            cost += (mins - 30) * 0.30
-        if rideable_type == "electric_bike":
-            cost += mins * 0.35
-    return round(cost, 2)
+# Same computations and thresholds as the Processor (values from .env)
+sys.path.insert(0, str(ROOT / "processor"))
+from app import calc  # noqa: E402
+from app.contracts import OUTLIER_LONG_S, OUTLIER_SHORT_S  # noqa: E402
 
 
 def run_sql(sql: str) -> str:
-    db_pass = os.environ.get("DB_ROOT_PASSWORD", "")
+    db_pass = os.environ["DB_ROOT_PASSWORD"]
     cmd = [
         "docker", "compose", "exec", "-T", "db",
-        "mysql", "-uroot", f"-p{db_pass}", "bikesharing",
+        "mysql", "-uroot", f"-p{db_pass}", os.environ["DB_NAME"],
         "-e", sql
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, check=True)
@@ -109,17 +83,17 @@ def load_stage1_sample(limit: int) -> int:
 
             dist_km = 0.0
             if None not in (start_lat, start_lng, end_lat, end_lng):
-                dist_km = haversine_km(float(start_lat), float(start_lng), float(end_lat), float(end_lng))
+                dist_km = round(calc.haversine_km(float(start_lat), float(start_lng), float(end_lat), float(end_lng)), 3)
 
-            energy = round(0.015 * dist_km, 3) if rideable_type == "electric_bike" else 0.0
-            cost = calc_cost(member_casual, rideable_type, duration_s)
+            energy = round(calc.energy_kwh(rideable_type, dist_km), 3)
+            cost = calc.trip_cost_usd(member_casual, rideable_type, duration_s)
 
             flag = "OK"
             if not end_id or end_id == "NULL":
                 flag = "MISSING_END"
-            elif duration_s < 60:
+            elif duration_s < OUTLIER_SHORT_S:
                 flag = "OUTLIER_SHORT"
-            elif duration_s > 3 * 3600:
+            elif duration_s > OUTLIER_LONG_S:
                 flag = "OUTLIER_LONG"
 
             v = (
@@ -164,10 +138,11 @@ def load_stage1_sample(limit: int) -> int:
 
 def run_live_simulation(count: int, interval: float) -> None:
     ca_cert = str(ROOT / "certs" / "ca.crt")
-    host = os.environ.get("CLIENT1_MQTT_HOST", "localhost")
-    port = int(os.environ.get("MQTT_PORT", "1883"))
-    user = os.environ.get("MQTT_PROCESSOR_USER")
-    passwd = os.environ.get("MQTT_PROCESSOR_PASSWORD")
+    host = os.environ["CLIENT1_MQTT_HOST"]
+    port = int(os.environ["MQTT_PORT"])
+    user = os.environ["MQTT_PROCESSOR_USER"]
+    passwd = os.environ["MQTT_PROCESSOR_PASSWORD"]
+    topic = f"{os.environ['TOPIC_PREFIX']}/internal/live_summary"
 
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sim-{random.randint(100, 999)}")
     if user:
@@ -176,7 +151,7 @@ def run_live_simulation(count: int, interval: float) -> None:
     c.connect(host, port, keepalive=10)
     c.loop_start()
 
-    print(f"Publishing {count} updates to 'idc/fc15/internal/live_summary' (interval: {interval}s)...")
+    print(f"Publishing {count} updates to '{topic}' (interval: {interval}s)...")
     base_trips = 80
     base_energy = 25.0
 
@@ -198,7 +173,7 @@ def run_live_simulation(count: int, interval: float) -> None:
                 "stage2_avg_duration_min": avg_dur,
                 "updated_at": datetime.datetime.now().isoformat()
             }
-            c.publish("idc/fc15/internal/live_summary", json.dumps(payload), qos=1)
+            c.publish(topic, json.dumps(payload), qos=1)
             print(f"[{i+1}/{count}] Sent: {payload['active_trips']} active, {payload['total_bikes_avail']} available, {payload['stage2_energy_kwh']} kWh")
             time.sleep(interval)
     finally:

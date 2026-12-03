@@ -195,7 +195,7 @@ quão urgente é e se pode confiar nos números.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.78\textwidth]{figs/dashboard-historical.jpg}
+\includegraphics[width=0.74\textwidth]{figs/dashboard-historical.png}
 \caption{Parte da página Historical Analytics, com os dados das duas etapas, por dia: viagens,
 energia, duração, período do dia e receita. Todos, exceto a energia, separam membros e ocasionais.}
 \label{fig:dash}
@@ -533,8 +533,8 @@ dados, o ML só escreve os perfis e o Node-RED só lê.
 e macOS, o \code{setup.sh} instala o que faltar. No Windows, é preciso instalar antes o Docker
 Desktop e o Python, e usar o Git Bash. Na pasta \code{project}:
 \begin{enumerate}
-\item \code{bash scripts/setup.sh}, só na primeira vez: cria os certificados, o \code{.env} com
-passwords aleatórias e o ambiente Python. Mostra uma única vez a password do editor do Node-RED, que
+\item \code{bash scripts/setup.sh}, só na primeira vez: cria os certificados, o \code{.env}, com
+todas as definições e passwords aleatórias, e o ambiente Python. Mostra uma única vez a password do editor do Node-RED, que
 é preciso guardar.
 \item \code{bash scripts/run.sh}: arranca os cinco serviços, espera que a etapa~1 esteja carregada
 (cerca de 2~min na primeira vez) e mostra os endereços.
@@ -558,7 +558,10 @@ Fig.~\ref{fig:tree} mostra a organização dos ficheiros.
 \begin{verbatim}
 project/
   docker-compose.yml  serviços da cloud
+  .env.example        definições (portas, tarifa...)
   README.md           instalação e execução
+  architecture-decisions.md
+                      decisões e como as testámos
   scripts/            instalação, execução e testes
   mosquitto/config/   mosquitto.conf e ACL
   db/init/            esquema SQL e utilizadores
@@ -567,7 +570,6 @@ project/
   nodered/data/       settings.js e flows.json
   client1/            publisher (Cliente 1)
   dataset-IdC-2627/   stations.json e as 2 etapas
-  docs/               decisões de arquitetura
   latex/              este relatório (LaTeX)
 \end{verbatim}
 \caption{Organização dos ficheiros na pasta \code{project}.}
@@ -616,7 +618,7 @@ flags), incluindo um com as 73\,580 mensagens do dataset; 11 testes do ML, que c
 com os notebooks; e 10 verificações de segurança: o broker recusa passwords erradas, clientes
 anónimos e ligações sem TLS, e respeita a ACL. Com a base de dados vazia, a etapa~2, a
 \code{-{}-speed 1200}, guardou as 19\,856 mensagens, sem nenhuma rejeitada. Um reinício do broker a
-meio da etapa~2 não fez perder nenhuma mensagem. A pasta \code{docs/} explica cada decisão e como a
-testámos.
+meio da etapa~2 não fez perder nenhuma mensagem. O ficheiro \code{architecture-decisions.md}
+explica cada decisão e como a testámos.
 
 \end{document}
