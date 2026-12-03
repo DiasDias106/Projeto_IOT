@@ -35,6 +35,16 @@ After a `git pull`, run `bash scripts/run.sh restart`: Node-RED reads `flows.jso
 | Station Profiles | station map coloured by profile (black: last status flagged); profile table with automatic descriptions; anomalous stations (Isolation Forest); stations per profile and silhouette per training; stations that changed profile | `internal/status/<id>` + `station_clusters`, every 30 s |
 | System Health | state of the broker, the database, the live feed, the event stream and the ML profiles; stored data per stage; data quality flags; stations with data issues; least recently reporting stations; rejected messages | the processor's topics and MySQL |
 
+The colour of a card shows where its data comes from, the same on every page (legend on the status bar). The
+Colours switch next to Active alarms turns them off and on; the browser remembers the choice.
+
+| Colour | Data | Cards |
+|---|---|---|
+| default (blue-grey) | read from the dataset, as given | trips, duration, time of day, occupancy, stations |
+| sand | calculated with the energy and tariff assumptions | energy, cost, revenue |
+| green | result of the platform's rules | alarms, data quality flags, stations with data issues, rejected messages |
+| purple | machine learning | station profiles and map, profile evolution, the anomaly and profile of a station in the occupancy tiles, the ML row in System Health |
+
 ## MQTT topics
 
 All topics start with `TOPIC_PREFIX` (`idc/fc15`).
