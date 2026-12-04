@@ -54,7 +54,7 @@ Este relatório descreve a plataforma do grupo~15, que implementa todos os requi
 nas duas etapas, e dá mais atenção ao que acrescentámos: no dashboard, uma barra de estado, alarmes
 com três níveis de gravidade, um painel por estação e um ecrã sobre o estado do sistema e a qualidade
 dos dados; no resto da plataforma, permissões mínimas, entrega sem perdas nem duplicados e deteção
-de estações anómalas.
+de estações anómalas. Nos testes, as 19\,856 mensagens da etapa~2 foram guardadas uma só vez.
 \end{abstract}
 
 \section{Introdução}
@@ -160,7 +160,7 @@ prontos\extra. Os dados persistem em volumes Docker.
 Toda a lógica usa o event time, ou seja, o \code{ts} de cada mensagem, e não o relógio do sistema:
 o fecho das viagens abertas, o tempo vazio ou cheio, os alarmes, os valores live e a atualização dos
 perfis. Assim, o resultado não depende da velocidade do replay: os três dias da etapa~2 dão o mesmo
-resultado em tempo real ou em pouco mais de um minuto.
+resultado em tempo real ou a \code{-{}-speed 1200}, em 216~s.
 
 Todos os valores ajustáveis estão no \code{.env} e podem ser alterados sem mexer no código: portas,
 utilizadores e passwords, intervalo de atualização do ML (6~h), intervalo do resumo live (2~s),
@@ -171,7 +171,7 @@ energia e velocidade do replay.
 \label{sec:mqtt}
 
 O broker é o Mosquitto 2.0.20, com a nossa configuração. Tem uma só porta, a 8883, aberta no host
-para o Cliente~1, e só aceita TLS 1.2 ou mais recente. A 8883 é a porta standard do MQTT sobre TLS
+para o Cliente~1, e só aceita TLS 1.2 ou mais recente. A 8883 é a porta registada na IANA para o MQTT sobre TLS
 (a 1883 é a do MQTT sem cifra; \code{MQTT\_PORT=1883} no \code{.env} volta a ela). Não há acesso anónimo, e cada cliente só tem as permissões de que
 precisa (Secção~\ref{sec:sec}). A Tabela~\ref{tab:topics} lista os tópicos: os internos levam ao
 dashboard o estado de cada estação e um resumo da rede.
@@ -208,7 +208,7 @@ ficou em fila. No fim, espera pelos PUBACK. Se for parado, mostra o último \cod
 
 \subsubsection{QoS~1 e duplicados}
 Usamos QoS~1 (entrega pelo menos uma vez): o emissor guarda cada mensagem até receber o PUBACK e
-reenvia-a se a ligação falhar. Nenhuma mensagem se perde, mas uma mensagem pode chegar duas vezes,
+reenvia-a se a ligação falhar. Enquanto o Cliente~1 estiver a correr, nenhuma mensagem se perde, mas uma mensagem pode chegar duas vezes,
 se o PUBACK se perder. O QoS~2 evitaria os duplicados, com quatro pacotes por mensagem em vez de
 dois. Não usamos um handshake próprio: o \code{seq} de cada mensagem é único e identifica os
 duplicados na escrita. Em \code{station\_status}, o \code{seq} tem uma constraint UNIQUE, e a
@@ -233,8 +233,7 @@ estado da estação em \code{internal/status/<id>}.
 \subsubsection{Capacidade do broker}
 A fila do Mosquitto (\code{max\_queued\_messages 50000} por cliente) é maior do que a etapa~2
 inteira (19\,856 mensagens). Assim, nenhuma velocidade de replay, incluindo \code{-{}-speed 0}, perde
-mensagens, mesmo com o processador parado durante toda a etapa. Com o valor por omissão (1\,000),
-haveria perdas. As sessões e as filas ficam em disco e sobrevivem a um reinício do broker.
+mensagens, mesmo com o processador parado durante toda a etapa.  As sessões e as filas ficam em disco e sobrevivem a um reinício do broker.
 
 \subsection{Segurança}
 \label{sec:sec}
@@ -288,7 +287,8 @@ nas bicicletas elétricas e 0 nas clássicas. O custo segue a tarifa:
 \item \textbf{Ocasional:} 4,50~US\$ por viagem, com 30~min incluídos, e 0,30~US\$ por minuto a mais.
 \item \textbf{Bicicleta elétrica:} mais 0,25~US\$ (membro) ou 0,35~US\$ (ocasional) por minuto.
 \end{itemize}
-A tarifa não define dois pontos. Contamos cada minuto começado como um minuto inteiro (61~s são
+A tarifa deixa dois pontos em aberto: o arredondamento dos minutos e os minutos a que se aplica
+a sobretaxa elétrica. Contamos cada minuto começado como um minuto inteiro (61~s são
 2~min), porque a bicicleta foi usada nesse minuto. A sobretaxa elétrica não tem minutos incluídos,
 pelo que conta em todos os minutos: 50~min de bicicleta elétrica custam a um membro
 ${5 \times 0{,}20 + 50 \times 0{,}25 = 13{,}50}$~US\$.
@@ -297,9 +297,9 @@ ${5 \times 0{,}20 + 50 \times 0{,}25 = 13{,}50}$~US\$.
 \label{sec:db}
 
 Usamos o MySQL 8.4, porque os dados são relacionais e o dashboard precisa de
-juntar tabelas e de somar por tempo, por estação e por tipo de utilizador. O PostgreSQL também
-servia; uma base de séries temporais serve mal as viagens, e o MongoDB não tem chaves
-estrangeiras. A Tabela~\ref{tab:db} mostra as tabelas e a chave das principais. Os estados e os perfis
+juntar tabelas e de somar por tempo, por estação e por tipo de utilizador. O PostgreSQL seria
+equivalente (o MySQL é a referência da cadeira); uma base de séries temporais não serve as viagens
+nem as junções, e o MongoDB não tem chaves estrangeiras. A Tabela~\ref{tab:db} mostra as tabelas e a chave das principais. Os estados e os perfis
 têm chave estrangeira para as estações. As viagens não a têm, porque algumas começam ou acabam fora
 das 83 estações: guardamo-las e marcamo-las. Há índices para as consultas do dashboard (por estação
 e hora, pelo início e fim das viagens, e pela flag). Os tempos ficam em hora local (UTC$-$04:00).
@@ -338,7 +338,7 @@ linha por mensagem rejeitada, com o motivo e o \code{seq}, nunca o payload.
 dashboard usa só as linhas \code{OK} por omissão. As viagens sem fim, fora da área, e muito curtas ou longas
 são flags das viagens
 (Tabela~\ref{tab:flags}); vale a primeira regra que se verifica. O limite de 60~s é a regra da
-Citi Bike para arranques falsos, e o de 3~h fica bem acima do percentil 99 da etapa~1 (5\,385~s).
+Citi Bike para arranques falsos, e o de 3~h é o dobro do percentil 99 da etapa~1 (5\,385~s).
 No total, 97,5\% das 25\,148 viagens terminadas são \code{OK}. As falhas entre atualizações e o rebalanceamento
 estão na lista abaixo, com os problemas que encontrámos além destes.
 
@@ -424,7 +424,7 @@ etapa~2 houve 11 atualizações, com 0 a 6 estações a mudar de perfil em cada 
 
 \textbf{Teste e validação.} Em cada atualização, a silhueta dos perfis na nova janela aparece no
 dashboard. Validamos também a estabilidade (índice de Rand ajustado em 100 reamostragens: 0,60 na
-utilização) e o significado dos perfis. Onze testes comparam as tabelas, as variáveis, os perfis e
+utilização) e o significado dos perfis. Os 11 testes do ML comparam as tabelas, as variáveis, os perfis e
 a silhueta da etapa~1 com valores de referência.
 
 \textbf{Escolha de $k$\extra.} Comparámos $k$ de 3 a 6 na utilização e de 2 a 5 na operação, com a
@@ -437,7 +437,7 @@ as estações muitas vezes vazias das muitas vezes cheias.
 \textbf{Acrescentámos:}
 \begin{itemize}
 \item \textbf{Estações anómalas\extra:} em cada atualização, um Isolation Forest, sobre as variáveis
-de utilização e de operação dos últimos 7 dias, marca cerca de 5\% das estações: as que não se
+de utilização e de operação dos últimos 7 dias, marca 5\% das estações (4 das 83): as que não se
 parecem com nenhuma outra. A Liberty Light Rail, a Grant Ave \& MLK Dr e a Bergen Ave \& Stegman St
 foram anómalas em todas as atualizações da etapa~2.
 \item \textbf{Perfis das viagens\extra:} seis perfis, com um K-Means ($k=6$) sobre a
@@ -457,7 +457,7 @@ bicicleta elétrica do que em qualquer dia útil da etapa~1 (27,5\%, contra 18\%
 \footnotesize
 \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.35\textwidth}>{\raggedright\arraybackslash}p{0.47\textwidth}@{}}
 \toprule
-\textbf{Ecrã} & \textbf{Pedido no enunciado} & \textbf{Acrescentámos\extra} \\
+\textbf{Ecrã} & \textbf{Pedido} & \textbf{Acrescentámos\extra} \\
 \midrule
 Todas & (nada) & barra de estado: broker, base de dados, resumo live, event time e alarmes de cada nível; botão de ajuda \\ \midrule
 Live Operations & bicicletas em uso, ocupação, viagens, energia e duração ao longo do tempo; estações com procura elevada, vazias, cheias ou pouco usadas & alarmes com três níveis e o tempo no estado; estações fora de serviço; Mapa Live; um quadrado por estação, ordenável; painel da estação \\ \midrule
@@ -553,8 +553,8 @@ Serve para avaliar a fiabilidade dos números e encontrar sensores com falhas.
 
 \subsubsection{Como os dados chegam ao dashboard}
 Os valores live (o estado de cada estação, quando muda, e o
-resumo, a cada 2~s) chegam por MQTT. Os gráficos e as tabelas consultam o MySQL a cada 10~s (Live
-Operations) ou 60~s (Historical Analytics), e quando os filtros mudam.
+resumo, a cada 2~s) chegam por MQTT. Os gráficos e as tabelas consultam o MySQL a cada 10 a 60~s, conforme o ecrã, e
+quando os filtros mudam.
 
 \section{Instalação e execução}
 \label{sec:install}
@@ -583,8 +583,8 @@ dados: \code{bash scripts/setup.sh -{}-reset}.
 A pasta \code{project} tem o \code{docker-compose.yml} e o \code{.env.example} (serviços e
 definições), \code{scripts/} (instalação, execução e testes), uma pasta por serviço
 (\code{mosquitto/}, \code{db/}, \code{processor/}, \code{ml/}, \code{nodered/}), \code{client1/},
-\code{dataset-IdC-2627/} e \code{latex/} (este relatório). O \code{README.md} tem mais comandos e os
-problemas comuns, e o \code{architecture-decisions.md} explica cada decisão e como a testámos.
+\code{dataset-IdC-2627/} e \code{latex/} (este relatório). O \code{README.md} tem os comandos e os problemas
+comuns; o \code{architecture-decisions.md}, as decisões e os testes.
 
 \section{Discussão crítica}
 
@@ -609,7 +609,7 @@ as quotas anuais dos membros e, nas falhas de comunicação, o último estado ma
 subscritor e descarta as outras sem aviso. Subimos o limite para 50\,000 (Secção~\ref{sec:mqtt}).
 \item \textbf{Layout do dashboard:} o node-red-dashboard põe cada cartão numa posição fixa, numa
 grelha de 48~px: com zoom, os cartões saíam do seu espaço (overflow), e em janelas largas deixavam
-buracos. Trocámos essa grelha por uma grelha CSS de 24 colunas, que se ajusta à largura.
+espaços vazios. Trocámos essa grelha por uma grelha CSS de 24 colunas, que se ajusta à largura.
 \item \textbf{Perfis instáveis:} a primeira versão do ML repetia o K-Means a cada 6~h, e os perfis
 mudavam de significado entre treinos. Com um só treino e a atribuição aos modelos guardados,
 ficaram estáveis e comparáveis.
@@ -618,12 +618,11 @@ ficaram estáveis e comparáveis.
 \section{Validação}
 \label{sec:valid}
 
-Testámos a plataforma com testes unitários (pytest) e um script de segurança\extra: 57 testes do processador (cálculos, validação e
-flags), incluindo um com as 73\,580 mensagens do dataset; 11 testes do ML (Secção~\ref{sec:ml}); e 10 verificações de segurança: o broker recusa passwords erradas, clientes
-anónimos e ligações sem TLS, e respeita a ACL.
-Só com a etapa~1 carregada, a etapa~2, a
-\code{-{}-speed 1200}, guardou as 19\,856 mensagens, sem duplicados nem rejeitadas.
-Num reinício do broker a meio da etapa~2, o Cliente~1 e o processador voltaram a ligar-se em
-cerca de 1~s, com a sessão retomada, e não se perdeu nenhuma mensagem.
+Num clone limpo (Windows~11, Docker Desktop), o \code{setup.sh} e o \code{run.sh} instalaram
+e arrancaram a plataforma em cerca de 3~min. Usámos testes
+unitários (pytest) e um script de segurança\extra: 57 testes do processador (cálculos, validação e
+flags), incluindo um com as 73\,580 mensagens do dataset; 11 testes do ML (Secção~\ref{sec:ml}); e 10 verificações de segurança (Secção~\ref{sec:sec}).
+Só com a etapa~1 carregada, a etapa~2, a \code{-{}-speed 1200}, guardou as 19\,856
+mensagens, sem duplicados nem rejeitadas, mesmo com um reinício do broker a meio.
 
 \end{document}
