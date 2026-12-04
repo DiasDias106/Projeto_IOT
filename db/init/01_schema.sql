@@ -1,6 +1,11 @@
+-- =================================================================================================
+-- THIRD SERVICE - Database (MySQL)
+-- 01_schema.sql: tables, keys and the data-quality view. Runs on the first start only.
+-- =================================================================================================
 -- Database schema (design-plan.md, section 4). Runs only on the first start of the db_data volume.
 -- DATETIME stores local time as received (UTC-04:00, no clock change between 13 and 22 March).
 
+-- The 83 reference stations (stations.json), loaded by the Processor on its first start.
 CREATE TABLE IF NOT EXISTS stations (
     station_id    VARCHAR(16)  NOT NULL,
     station_uuid  CHAR(36)     NOT NULL,
