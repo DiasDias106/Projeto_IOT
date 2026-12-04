@@ -18,7 +18,8 @@
 \usepackage[hidelinks]{hyperref}
 
 \renewcommand{\IEEEkeywordsname}{Palavras-chave}
-\newcommand{\extra}{\texorpdfstring{$^{\star}$}{}}% no star in the PDF bookmarks
+% The star links to the sentence of the Introdução that explains it (label extra); no star in the bookmarks.
+\newcommand{\extra}{\texorpdfstring{\hyperref[extra]{$^{\star}$}}{}}
 \newcommand{\code}[1]{\texttt{#1}}
 
 \begin{document}
@@ -65,56 +66,52 @@ Tabela~\ref{tab:req} indica a secção que descreve cada um.
 
 Descrevemos a parte pedida de forma breve e damos mais atenção ao que acrescentámos. A
 Tabela~\ref{tab:new} resume os acréscimos e para que servem. Os mais importantes estão no dashboard
-(Secção~\ref{sec:dash}). No texto, \textbf{cada acréscimo tem a marca}~\extra.
+(Secção~\ref{sec:dash}). \phantomsection\label{extra}No texto, \textbf{a marca~$^{\star}$ indica o que fizemos além do enunciado}.
 
 \begin{table}[!b]
-\caption{Requisitos do enunciado: todos implementados}
+\caption{Componentes implementados e versões}
 \label{tab:req}
 \centering
 \footnotesize
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\columnwidth}>{\raggedright\arraybackslash}p{0.50\columnwidth}>{\raggedright\arraybackslash}p{0.10\columnwidth}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\columnwidth}>{\raggedright\arraybackslash}p{0.58\columnwidth}>{\raggedright\arraybackslash}p{0.09\columnwidth}@{}}
 \toprule
-\textbf{Requisito} & \textbf{Implementação} & \textbf{Secção} \\
+\textbf{Componente} & \textbf{Tecnologia (versão)} & \textbf{Secção} \\
 \midrule
-Broker MQTT & Mosquitto 2.0, só TLS, porta 8883 & \ref{sec:mqtt} \\ \midrule
-Cliente 1 (estações) & publisher em Python, no host, com velocidade configurável & \ref{sec:client1} \\ \midrule
-Processador & carrega a etapa~1, valida, calcula, guarda e avisa o ML e o dashboard & \ref{sec:proc} \\ \midrule
-Base de dados & MySQL 8.4, com chaves primárias e estrangeiras e índices & \ref{sec:db} \\ \midrule
-ML & perfis das estações com K-Means, atualizados a cada 6~h & \ref{sec:ml} \\ \midrule
-Dashboard da etapa 1 (a--f) & página Historical Analytics, com o período escolhido pelo operador & \ref{sec:dash} \\ \midrule
-Dashboard da etapa 2 (a--c) & páginas Live Operations e Station Profiles & \ref{sec:dash} \\ \midrule
-Comunicações seguras & TLS em todas as ligações, com uma CA do grupo & \ref{sec:sec} \\ \midrule
-Etapa 2 na BD e no dashboard~1 & as duas etapas passam pelo mesmo processamento & \ref{sec:proc}, \ref{sec:dash} \\
+Broker MQTT & Mosquitto 2.0.20; só TLS, porta 8883 & \ref{sec:mqtt} \\ \midrule
+Cliente 1 (no host) & Python, paho-mqtt 2.1.0 & \ref{sec:client1} \\ \midrule
+Processador & Python 3.12, paho-mqtt 2.1.0, mysql-connector-python 9.1.0 & \ref{sec:proc} \\ \midrule
+Base de dados & MySQL 8.4 & \ref{sec:db} \\ \midrule
+ML & Python 3.12, Flask 3.1.0, scikit-learn 1.5.2, pandas 2.2.3 & \ref{sec:ml} \\ \midrule
+Dashboard & Node-RED 4.0.9, node-red-dashboard 3.6.6, stackhero-mysql 1.0.6, web-worldmap 5.9.2 & \ref{sec:dash} \\ \midrule
+Comunicações seguras & TLS 1.2 ou mais recente, CA do grupo (OpenSSL) & \ref{sec:sec} \\ \midrule
+Etapa 2 na BD e no dashboard & o mesmo processamento que a etapa~1 & \ref{sec:proc} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[!b]
-\caption{O que acrescentámos ao enunciado}
+\caption{Acréscimos e para que servem}
 \label{tab:new}
 \centering
 \footnotesize
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.45\columnwidth}>{\raggedright\arraybackslash}p{0.49\columnwidth}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.47\columnwidth}>{\raggedright\arraybackslash}p{0.47\columnwidth}@{}}
 \toprule
 \textbf{Acréscimo\extra} & \textbf{Para que serve} \\
 \midrule
 \multicolumn{2}{@{}l}{\textit{No dashboard}} \\
-Barra de estado em todas as páginas & ver se a plataforma funciona e quantos alarmes há \\ \midrule
-Alarmes com três níveis de gravidade & tratar primeiro o mais urgente, como uma estação vazia ou fora de serviço \\ \midrule
-Painel com os detalhes de cada estação & ver num só sítio o estado, a procura e o perfil da estação \\ \midrule
-Página System Health & ver se os dados estão completos e que sensores falham \\ \midrule
-Mais filtros na análise histórica & ver os dados com problemas, comparar as etapas, seguir a etapa~2 \\ \midrule
-Tabela de estações com pesquisa, ordenação e CSV & encontrar e partilhar as estações com problemas \\ \midrule
-Descrição automática dos perfis e estações anómalas & perceber cada perfil sem ler os números \\
+Barra de estado em todos os ecrãs & ver se a plataforma funciona e quantos alarmes há \\ \midrule
+Alarmes com três níveis de gravidade & tratar primeiro o mais urgente \\ \midrule
+Painel com os detalhes de cada estação & estado, procura e perfil num só sítio \\ \midrule
+Ecrã System Health & ver se os dados estão completos e que sensores falham \\ \midrule
+Descrição dos perfis e estações anómalas & perceber cada perfil sem ler os números \\
 \midrule
 \multicolumn{2}{@{}l}{\textit{No resto da plataforma}} \\
 Permissões mínimas no MQTT e no MySQL & uma password roubada dá pouco acesso \\ \midrule
 % TODO: confirmar com teste (as 19 856 mensagens da etapa 2 guardadas uma só vez)
 Entrega sem perdas nem duplicados & as 19\,856 mensagens da etapa~2 guardadas uma só vez \\ \midrule
-Dados suspeitos marcados, nunca apagados & nada se perde e tudo se pode verificar \\ \midrule
-Perfis das viagens, desvio e escolha de $k$ & mais informação sobre a procura e perfis justificados \\ \midrule
-Instalação com dois comandos & pôr a plataforma a correr em Linux, macOS ou Windows \\ \midrule
-Testes automáticos & confirmar que tudo funciona depois de cada alteração \\
+Dados suspeitos marcados, nunca apagados & tudo se pode verificar \\ \midrule
+Perfis das viagens e deteção de drift & mais informação sobre a procura \\ \midrule
+Instalação com dois comandos & em Linux, macOS ou Windows \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -142,19 +139,22 @@ prontos\extra. Os dados ficam em volumes Docker e não se perdem num reinício.
 \node[box] (pr) at (0,-2.7) {Processador\\(Python)};
 \node[box] (ml) at (4.3,-2.7) {ML\\(Flask, scikit-learn)};
 \node[box, minimum width=6.7cm] (db) at (2.15,-4.05) {MySQL 8.4};
+% The SQL route to Node-RED turns 4.5 mm right of MySQL: keep it inside the dashed box
+\coordinate (route) at ([xshift=4.5mm]db.east);
+\coordinate (pad) at ([xshift=-4mm]pr.west);   % room for the raw-data label
 \begin{scope}[on background layer]
-\node[draw, dashed, rounded corners=3pt, inner xsep=8pt, inner ysep=6pt, fit=(mq)(nr)(pr)(ml)(db)] (cloud) {};
+\node[draw, dashed, rounded corners=3pt, inner xsep=8pt, inner ysep=6pt, fit=(mq)(nr)(pr)(ml)(db)(route)(pad)] (cloud) {};
 \end{scope}
 \node[anchor=west, font=\scriptsize\itshape, fill=white, inner sep=1pt, xshift=6pt] at (cloud.south west) {Docker Compose};
 \draw[->] (c1) -- node[lab]{MQTT/TLS :8883} (mq);
 \draw[<->] (c2) -- node[lab]{HTTPS :1880} (nr);
-\draw[->] ([xshift=-5mm]mq.south) -- node[lab, left=1pt]{estações} ([xshift=-5mm]pr.north);
+\draw[->] ([xshift=-5mm]mq.south) -- node[lab, left=1pt]{raw-data} ([xshift=-5mm]pr.north);
 \draw[->] ([xshift=5mm]pr.north) -- node[lab, right=1pt]{internal/\#} ([xshift=5mm]mq.south);
 \draw[->] (mq) -- node[lab]{internal/\#} (nr);
 \draw[->] (pr) -- node[lab]{HTTPS} (ml);
-\draw[->] (pr) -- node[lab]{MySQL/TLS} (pr |- db.north);
-\draw[<->] (ml) -- node[lab]{MySQL/TLS} (ml |- db.north);
-\draw[->] (db.east) -- ++(0.45,0) |- node[lab, pos=0.25, rotate=90]{MySQL/TLS} (nr.east);
+\draw[->] (pr) -- node[lab]{SQL sobre TLS} (pr |- db.north);
+\draw[<->] (ml) -- node[lab]{SQL sobre TLS} (ml |- db.north);
+\draw[->] (db.east) -- (route) |- node[lab, pos=0.25, rotate=90]{SQL sobre TLS} (nr.east);
 \end{tikzpicture}
 \caption{Arquitetura da plataforma. A cinzento, os clientes fora da cloud.}
 \label{fig:arch}
@@ -329,8 +329,8 @@ System Health mostra as estações há mais tempo sem comunicar.
 \item \textbf{Rebalanceamento:} na etapa~1 há 142 variações de pelo menos 3 bicicletas sem viagem,
 num total de 1\,005 bicicletas movidas pelo operador. Ficam no histórico de estados e não são
 tratadas como viagens.
-\item \textbf{Estado das estações\extra:} marcamos \code{OVER\_CAPACITY} quando as bicicletas, as
-docas livres e as docas avariadas passam a capacidade. São 931 de 23\,282 registos (4,0\%), em
+\item \textbf{Estado das estações\extra:} marcamos \code{OVER\_CAPACITY} quando as bicicletas, os
+docks livres e os docks avariados passam a capacidade. São 931 de 23\,282 registos (4,0\%), em
 poucas estações. A capacidade dessas estações deve estar desatualizada.
 \item \textbf{Mensagens rejeitadas\extra:} as mensagens que não se podem guardar (JSON inválido,
 campo em falta, estação desconhecida, tópico diferente do conteúdo) vão para
@@ -363,7 +363,7 @@ Busy residential & 37 & 3,43 & 44\% & Hamilton Park \\ \midrule
 Leisure & 15 & 2,79 & 59\% & 14 St Ferry \\ \midrule
 Low-use & 14 & 1,26 & 72\% & Hilltop \\
 \bottomrule
-\multicolumn{5}{@{}p{0.95\columnwidth}@{}}{\scriptsize Viag.: viagens por doca por dia. Elétr.: viagens em bicicleta elétrica. Medianas por estação. No dashboard, estes perfis têm os números 3, 2, 1 e 0.}
+\multicolumn{5}{@{}p{0.95\columnwidth}@{}}{\scriptsize Viag.: viagens por dock por dia. Elétr.: viagens em bicicleta elétrica. Medianas por estação. No dashboard, estes perfis têm os números 3, 2, 1 e 0.}
 \end{tabular}
 \end{table}
 
@@ -447,7 +447,7 @@ fora de serviço).
 \item \textbf{Um quadrado por estação\extra,} com a ocupação. Pode ordenar-se pela ocupação, pelo
 nome, pelo tempo no estado atual ou pelas partidas nas últimas 3~h.
 \item \textbf{Painel da estação\extra:} um clique num quadrado ou num alarme mostra tudo sobre a
-estação: bicicletas clássicas e elétricas, docas livres, bicicletas e docas avariadas, se está a
+estação: bicicletas clássicas e elétricas, docks livres, bicicletas e docks avariados, se está a
 alugar e a receber, há quanto tempo está no estado atual, as partidas nas últimas 3~h e 24~h, o seu
 perfil e se é anómala.
 \end{itemize}

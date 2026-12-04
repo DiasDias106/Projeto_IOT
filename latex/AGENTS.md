@@ -82,7 +82,10 @@ DASHBOARD.
   - InfluxDB, or the course notebooks: they were only a help, and nothing in the project refers to
     them;
   - availability (crash or Byzantine faults): out of the scope of this project.
-- Work beyond the spec is marked with `\extra` (a star).
+- Work beyond the spec is marked with `\extra` (a star). The star is a link to the sentence of the
+  Introdução that explains it (`\phantomsection\label{extra}`): keep that label.
+- `tab:req` gives the version of each technology (from the Dockerfiles, `docker-compose.yml` and
+  `requirements.txt`): update it when a version changes. There is one dashboard, not one per stage.
 - Submission: `IdC-2627-Project-Group15.pdf` (a copy of `main.pdf`) inside
   `IdC-2627-Project-Group15.zip` with the source. Deadline: Sunday 2026-12-06 at 23:59 (the professor postponed it; the spec PDF still says
   December 4).
