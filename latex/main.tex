@@ -112,6 +112,7 @@ Descrição automática dos perfis e estações anómalas & perceber cada perfil
 \midrule
 \multicolumn{2}{@{}l}{\textit{No resto da plataforma}} \\
 Permissões mínimas no MQTT e no MySQL & uma password roubada dá pouco acesso \\ \midrule
+% TODO: confirmar com teste (as 19 856 mensagens da etapa 2 guardadas uma só vez)
 Entrega sem perdas nem duplicados & as 19\,856 mensagens da etapa~2 guardadas uma só vez \\ \midrule
 Dados suspeitos marcados, nunca apagados & nada se perde e tudo se pode verificar \\ \midrule
 Perfis das viagens, desvio e escolha de $k$ & mais informação sobre a procura e perfis justificados \\ \midrule
@@ -617,8 +618,12 @@ notebooks, ficaram estáveis e comparáveis.
 Testámos a plataforma com testes automáticos\extra: 57 testes do processador (cálculos, validação e
 flags), incluindo um com as 73\,580 mensagens do dataset; 11 testes do ML, que comparam o serviço
 com os notebooks; e 10 verificações de segurança: o broker recusa passwords erradas, clientes
-anónimos e ligações sem TLS, e respeita a ACL. Com a base de dados vazia, a etapa~2, a
-\code{-{}-speed 1200}, guardou as 19\,856 mensagens, sem nenhuma rejeitada. Um reinício do broker a
+anónimos e ligações sem TLS, e respeita a ACL.
+% TODO: confirmar com teste (etapa 2 a --speed 1200 com a base de dados vazia)
+Com a base de dados vazia, a etapa~2, a
+\code{-{}-speed 1200}, guardou as 19\,856 mensagens, sem nenhuma rejeitada.
+% TODO: confirmar com teste (reinício do broker a meio da etapa 2)
+Um reinício do broker a
 meio da etapa~2 não fez perder nenhuma mensagem. O ficheiro \code{architecture-decisions.md}
 explica cada decisão e como a testámos.
 
