@@ -98,6 +98,10 @@ services:
       TLS_CERT: /certs/server.crt
       TLS_KEY: /certs/server.key
       MODEL_DIR: /srv/models
+      ML_K_MAX: ${ML_K_MAX}
+      ML_MIN_CLUSTER_SHARE: ${ML_MIN_CLUSTER_SHARE}
+      ML_MIN_STABILITY: ${ML_MIN_STABILITY}
+      ML_CLEAR_SILHOUETTE: ${ML_CLEAR_SILHOUETTE}
     volumes:
       - ./certs/ca.crt:/certs/ca.crt:ro
       - ./certs/ml.crt:/certs/server.crt:ro

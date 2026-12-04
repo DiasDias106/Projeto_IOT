@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app import anomalies, data, station_profiles, trip_profiles
+from app import anomalies, choose_k, data, station_profiles, trip_profiles
 from app.models import ModelStore
 
 
@@ -62,21 +62,43 @@ def test_station_features(stage1_features):
     assert not f[station_profiles.USAGE_FEATURES + station_profiles.OPER_FEATURES].isna().any().any()
 
 
+<<<<<<< HEAD
+def test_k_choice_of_the_station_profiles(station_models):
+    """Every k from 2 to ML_K_MAX is measured and kept with the model; on stage 1 the profiles
+    overlap, so the elbow decides."""
+    assert [station_models[kind]["k_choice"]["k"] for kind in ("usage", "oper", "rhythm")] == [4, 4, 2]
+    assert {station_models[kind]["k_choice"]["reason"] for kind in ("usage", "oper", "rhythm")} == {"elbow"}
+    usage = {s["k"]: s for s in station_models["usage"]["k_choice"]["scores"]}
+    assert list(usage) == list(range(2, choose_k.K_MAX + 1))
+    assert usage[2]["silhouette"] == pytest.approx(0.274, abs=0.001)       # the best, but the profiles overlap
+    assert station_models["usage"]["k_choice"]["elbow"] == 5
+    assert not usage[5]["valid"] and round(usage[5]["min_share"] * 83) == 4   # a profile of 4 stations
+    assert usage[4]["chosen"] and usage[4]["stability"] == pytest.approx(0.60, abs=0.005)
+    oper = station_models["oper"]["k_choice"]["scores"]
+    assert max(s["stability"] for s in oper) < choose_k.MIN_STABILITY      # no k is stable enough: size only
+    rhythm = {s["k"]: s for s in station_models["rhythm"]["k_choice"]["scores"]}
+    assert not rhythm[3]["valid"] and rhythm[3]["stability"] < choose_k.MIN_STABILITY
+
+
+def test_station_profiles(stage1_features, station_models):
+    """Profile sizes, names of known stations and silhouettes on stage 1."""
+=======
 def test_station_profiles(stage1_features, station_models):
     """Profile sizes, known stations and silhouettes of stage 1."""
+>>>>>>> master
     labels, _ = station_profiles.assign(*stage1_features, station_models)
     assert labels["usage_profile"].value_counts().to_dict() == {
-        "Busy residential": 37, "Commuter destination": 17, "Leisure": 15, "Low-use": 14}
-    assert labels["oper_profile"].value_counts().to_dict() == {"Balanced": 42, "Often empty": 24, "Often full": 17}
-    assert labels["rhythm_profile"].value_counts().to_dict() == {
-        "All-day mix": 47, "Morning destination": 18, "Morning origin": 18}
-    assert labels.loc["JC115", "usage_profile"] == "Commuter destination"    # Grove St PATH
-    assert labels.loc["JC019", "usage_profile"] == "Low-use"                 # Hilltop
-    assert labels.loc["HB103", "usage_profile"] == "Leisure"                 # South Waterfront Walkway
-    assert labels.loc["JC009", "usage_profile"] == "Busy residential"        # Hamilton Park
+        "Short trips": 37, "Morning destination": 17, "Casual users": 15, "Net sender": 14}
+    assert labels["oper_profile"].value_counts().to_dict() == {
+        "Rarely empty": 29, "Low occupancy": 25, "Often empty": 15, "Often full": 14}
+    assert labels["rhythm_profile"].value_counts().to_dict() == {"Evening destination": 56, "Morning destination": 27}
+    assert labels.loc["JC115", "usage_profile"] == "Morning destination"     # Grove St PATH
+    assert labels.loc["JC019", "usage_profile"] == "Net sender"              # Hilltop
+    assert labels.loc["HB103", "usage_profile"] == "Casual users"            # South Waterfront Walkway
+    assert labels.loc["JC009", "usage_profile"] == "Short trips"             # Hamilton Park
     assert station_models["usage"]["silhouette"] == pytest.approx(0.204, abs=0.001)
-    assert station_models["oper"]["silhouette"] == pytest.approx(0.219, abs=0.001)
-    assert station_models["rhythm"]["silhouette"] == pytest.approx(0.138, abs=0.001)
+    assert station_models["oper"]["silhouette"] == pytest.approx(0.194, abs=0.001)
+    assert station_models["rhythm"]["silhouette"] == pytest.approx(0.209, abs=0.001)
 
 
 def test_profile_ids_follow_turnover(stage1_features, station_models):
@@ -84,7 +106,8 @@ def test_profile_ids_follow_turnover(stage1_features, station_models):
     f = stage1_features[0]
     labels, _ = station_profiles.assign(*stage1_features, station_models)
     turnover = f.groupby(labels["usage_id"])["turnover"].median()
-    assert list(turnover.index) == [0, 1, 2, 3] and turnover.is_monotonic_increasing
+    assert list(turnover.index) == list(range(len(station_models["usage"]["order"])))
+    assert turnover.is_monotonic_increasing
 
 
 def test_station_without_trips_still_gets_a_profile(stage1_features, station_models):
@@ -93,18 +116,22 @@ def test_station_without_trips_still_gets_a_profile(stage1_features, station_mod
     f.loc["JC008", station_profiles.USAGE_FEATURES] = np.nan
     dep_share.loc["JC008"] = 1 / 24
     labels, _ = station_profiles.assign(f, dep_share, arr_share, station_models)
-    assert labels.loc["JC008", "usage_profile"] in station_profiles.ORDER["usage"]
+    assert labels.loc["JC008", "usage_profile"] in station_models["usage"]["order"]
 
 
 # ---------------------------------------------------------------- trip profiles
 
 def test_trip_profiles(stage1, trip_model):
+<<<<<<< HEAD
+    """k chosen from the stage 1 trips and the trip profile sizes."""
+    assert trip_model["k_choice"]["k"] == 4 and trip_model["k_choice"]["reason"] == "elbow"
+=======
     """Trip profile sizes of stage 1."""
+>>>>>>> master
     names = trip_profiles.assign(stage1.trips, trip_model)
     assert int(names.notna().sum()) == 18132
     assert names.value_counts().to_dict() == {
-        "Classic ride": 5103, "Short classic hop": 3428, "Short e-bike hop": 3239, "E-bike ride": 3145,
-        "Long, slow ride": 1860, "Loop / round trip": 1357}
+        "Short trips": 6709, "Long distances": 5177, "Fast trips": 4799, "Round trips": 1447}
     short = stage1.trips["flag_short"]
     assert names[short].map(lambda v: v is None).all()   # false starts are not profiled (None: NULL in MySQL)
 
@@ -120,7 +147,8 @@ def test_saved_models_reproduce_the_labels(tmp_path, stage1, stage1_features, st
     after, _ = station_profiles.assign(*stage1_features, loaded)
     pd.testing.assert_frame_equal(before, after)
     assert trip_profiles.assign(stage1.trips, loaded["trip"]).equals(trip_profiles.assign(stage1.trips, trip_model))
-    assert store.describe()["usage"]["profiles"] == station_profiles.ORDER["usage"]
+    assert store.describe()["usage"]["profiles"] == station_models["usage"]["order"]
+    assert store.describe()["usage"]["k_choice"]["k"] == len(station_models["usage"]["order"])
 
 
 def test_stage2_window_gets_profiles(stations, station_models, trip_model):
@@ -135,9 +163,22 @@ def test_stage2_window_gets_profiles(stations, station_models, trip_model):
     status = status[status["ts"] < w.end]
     tables = data.Tables(stations, data.prepare_trips(trips, stations), data.prepare_intervals(status, w), w)
     labels, silhouette = station_profiles.assign(*station_profiles.station_features(tables), station_models)
-    assert labels["usage_profile"].nunique() == 4 and silhouette is not None
+    assert labels["usage_profile"].nunique() == len(station_models["usage"]["order"]) and silhouette is not None
     sizes = labels["usage_profile"].value_counts()
     assert sizes.min() >= 5                            # no profile collapses on new data
+
+
+def test_k_choice_rows_for_mysql(station_models, trip_model):
+    """One row per model and k tested, with exactly one chosen k per model and its reason."""
+    from app.service import k_choice_rows
+    at = datetime(2024, 3, 20)
+    rows = k_choice_rows({**station_models, "trip": trip_model}, at)
+    ks = range(2, choose_k.K_MAX + 1)
+    assert len(rows) == 4 * len(ks)
+    chosen = {(r[1], r[3]): r[10] for r in rows if r[9]}
+    assert chosen == {("usage", 4): "elbow", ("oper", 4): "elbow", ("rhythm", 2): "elbow", ("trip", 4): "elbow"}
+    assert {r[2] for r in rows} == {"kmeans"} and all(r[0] == at for r in rows)
+    assert all(r[10] is None for r in rows if not r[9])
 
 
 # ---------------------------------------------------------------- anomalies

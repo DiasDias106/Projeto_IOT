@@ -112,7 +112,8 @@ external links (the specification asks for all communications).
   | `nodered` | nothing | `idc/fc15/internal/#` |
 
 - **MySQL.** One user per service, all with `REQUIRE SSL`. The processor reads and writes the data;
-  the ML service reads everything and writes only the profiles (`station_clusters`, `trip_profiles`);
+  the ML service reads everything and writes only the profiles (`station_clusters`, `trip_profiles`)
+  and the choice of k (`k_choice`);
   Node-RED is read-only.
 - **Secrets.** `scripts/gen-env.py` creates `.env` with random passwords and a bcrypt hash for the
   Node-RED editor. `.env` is ignored by git. Node-RED flows hold only references
@@ -268,6 +269,7 @@ dashboard queries.
 | `trips` | `trip_id` (= `ride_id`) | created at `trip_started` with `ended_at = NULL`, completed at `trip_ended` |
 | `station_clusters` | `(station_id, trained_at)` | one set of rows per profile assignment: keeps the history of the profiles |
 | `trip_profiles` | `trip_id` | profile of each completed trip, written once by the ML service |
+| `k_choice` | `(trained_at, model, algorithm, k)` | measures of every k tested at each training, written once by the ML service |
 | `rejected_messages` | `id`, unique payload hash | dead-letter table (decision 12) |
 | `ingest_log` | `dataset` | stage 1 completion marker (decision 10) |
 | `v_data_quality` | view | data-quality issues per station |
@@ -352,6 +354,29 @@ and patterns for the operators.
 
 **Decision.** A separate container (Flask over HTTPS) ([ml/README.md](ml/README.md)):
 
+<<<<<<< HEAD
+| Module | Notebook | Role |
+|---|---|---|
+| `data.py` | 01 | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
+| `station_profiles.py` | 02 | station features; K-Means for usage, operation and weekday rhythm |
+| `trip_profiles.py` | 03 | trip features; K-Means |
+| `choose_k.py` | ours | k of each model, chosen from the data (inertia, silhouette, bootstrap stability, size) |
+| `names.py` | ours | names of the profiles, from the features where they differ most |
+| `models.py` | 02, 03 | the models saved with joblib in a named volume |
+| `service.py` | 04 | training, assignment, drift check, writes to MySQL |
+| `anomalies.py` | ours | Isolation Forest on the station features |
+
+- **Training, once** (`POST /train`), after stage 1 is loaded: the 7 days of stage 1 (log1p on
+  skewed features, missing values replaced by the median, `StandardScaler`, K-Means with a fixed
+  seed). The number of profiles k of each model is chosen from the data: k = 2 to `ML_K_MAX` is
+  valid when its smallest profile has at least 5 % of the points and its bootstrap stability
+  (adjusted Rand index) is at least 0.5; clearly separated profiles (silhouette of 0.5 or more) take
+  the best silhouette, otherwise the valid k closest to the elbow of the inertia curve wins
+  ([ml/README.md](ml/README.md#choice-of-k)). Each profile is named from the features where it
+  differs most from all the data (for example, the usage profile with the highest weekday-morning
+  balance of arrivals over departures is "Morning destination"), so a name never depends on the
+  number K-Means gives a cluster. The measures of every k are saved with the models and in `k_choice`.
+=======
 | Module | Role |
 |---|---|
 | `data.py` | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
@@ -368,6 +393,7 @@ and patterns for the operators.
   "Commuter destination"),
   so a name never depends on the number K-Means gives a cluster. Silhouette and bootstrap stability
   (adjusted Rand index over 100 resamples) are saved with the models.
+>>>>>>> master
 - **Assignment, every 6 h of event time** (`POST /assign`, `PROFILE_UPDATE_HOURS`): the station
   features over the last 7 days of event time, the same length as the training data, go through the
   saved models with `predict`. The models are never refitted on new data, so a profile keeps its
@@ -380,10 +406,34 @@ and patterns for the operators.
 - **Anomalous stations (Isolation Forest)**, kept from our first version, on the standardised usage
   and operation features with an expected share of 5 % (about 4 of 83 stations). It answers a
   different question from the profiles: which stations behave unlike any other.
-- Usage profile ids follow turnover (0 = Low-use to 3 = Commuter destination), so the dashboard
-  queries did not change.
+- Usage profile ids follow turnover (0 = least used), so the dashboard queries did not change. The
+  dashboard shows up to 20 usage profiles.
 
 **Alternatives.** Our first version re-ran K-Means every 6 h and chose k by silhouette; the profiles
+<<<<<<< HEAD
+could change meaning between trainings, which made their evolution hard to read. Loading the joblib
+files written by the notebooks would require running them before every deployment and ties the
+files to the notebook's scikit-learn version; the service trains the same models from the database
+instead, and the tests check that the results match the notebooks. Our second version fixed k by
+hand (usage 4, operation 3, rhythm 3, trips 6) after comparing a few values on stage 1: data with
+more or fewer profiles would never have been detected, so k is now chosen by a rule on the same
+measures.
+
+**Evidence.** 22 unit tests (`ml/tests/`, on the dataset files and on synthetic data): 18,579 trips
+and 16,559 status intervals; on stage 1 the rule chooses k = 4 for usage (37, 17, 15 and 14 stations,
+silhouette 0.204, stability 0.60), 4 for operation (29, 25, 15 and 14; 0.194, 0.39), 2 for rhythm
+(56 and 27; 0.209, 0.84) and 4 for trips (18,132 profiled trips; 0.269, 0.95). On synthetic data it
+finds 3, 6 and 10 well separated groups, does not make a profile of a group of 4 points, and uses
+the elbow when the groups overlap. The tests also check that the saved models give the same labels
+after loading, and that a 7-day window ending in stage 2 still has every usage profile, with at
+least 5 stations each.
+
+The choice on stage 1 (`ml/tools/k_choice.py`, table in [ml/README.md](ml/README.md#choice-of-k)):
+the best silhouette of every model is under 0.5 (at most 0.336, trips at k = 2), so the elbow decides.
+For usage, the elbow at k = 5 has a profile of 4 stations, so k = 4. For operation, no k reaches a
+stability of 0.5 (0.39 to 0.48), so only the size counts: k = 4. For rhythm, only k = 2 is valid
+(k = 3 has a stability of 0.49).
+=======
 could change meaning between trainings, which made their evolution hard to read. Shipping model files
 trained elsewhere would require building them before every deployment and ties them to one
 scikit-learn version; the service trains its models from the database instead.
@@ -400,8 +450,11 @@ for usage, k = 3 has the best silhouette (0.27) but puts 16 of the 17 Commuter d
 Busy residential cluster; k = 5 and 6 keep those two profiles and only split Leisure and Low-use
 into small groups of 4 to 8 stations, with a stability close to k = 4 (0.66 and 0.64 against 0.60).
 For operation, the stability stays between 0.39 and 0.44 for k = 2 to 5. We keep k = 4 for usage and k = 3 for operation.
+>>>>>>> master
 
-On the platform (fresh database, stage 2 replayed at `--speed 1200`): the training takes about 11 s
+With the earlier fixed k (usage 4, operation 3, rhythm 3, trips 6), on the platform (fresh
+database, stage 2 replayed at `--speed 1200`; to be measured again with the choice of k from the
+data): the training takes about 11 s
 (models and first assignment, which profiles the 18,579 stage 1 trips) and each assignment 1 to 2 s.
 11 assignments ran, one every 6 h of event time. The usage profiles stayed between 35 and 38 stations
 (Busy residential), 17 and 20 (Commuter destination), 13 and 17 (Leisure) and 10 and 13 (Low-use);
@@ -469,7 +522,8 @@ showing data.
 - **Single instance of each service.** No broker or database replication; the volumes are the only
   persistence.
 - **Certificates** are valid for 825 days and are not rotated automatically.
-- **ML.** The silhouette scores are modest (0.14 to 0.23): station and trip behaviour is a continuum
-  rather than well-separated groups. The usage profiles are the most stable (bootstrap adjusted Rand
-  index 0.60, against 0.42 for operation and 0.49 for rhythm). The models are trained on a single
+- **ML.** The silhouette scores are modest (0.19 to 0.27 for the chosen k on stage 1): station and
+  trip behaviour is a continuum rather than well-separated groups. The operation profiles are the
+  roughest: no k reaches a bootstrap adjusted Rand index of 0.5 (0.39 for the chosen k), against
+  0.60 for usage, 0.84 for rhythm and 0.95 for trips. The models are trained on a single
   week of March, so seasonal patterns are not covered.
