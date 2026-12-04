@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FIRST SERVICE - MQTT Broker (Mosquitto)
+# acl: what each client may publish (write) and subscribe to (read).
+# ==================================================================================================
 # ACL per client (group 15). See design-plan.md, section 2.
 # entrypoint.sh replaces the ${...} names with the values in .env before the broker starts.
 
