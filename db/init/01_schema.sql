@@ -89,9 +89,9 @@ CREATE TABLE IF NOT EXISTS station_clusters (
     cluster         TINYINT     NOT NULL,                -- usage profile id, 0 = least used
     k               TINYINT     NOT NULL,                -- number of usage profiles
     silhouette      DOUBLE      NULL,                    -- of the usage profiles on this window
-    profile         VARCHAR(32) NULL,                    -- usage profile (e.g. Commuter destination)
-    oper_profile    VARCHAR(32) NULL,                    -- operation profile (Often empty, Balanced, Often full)
-    rhythm_profile  VARCHAR(32) NULL,                    -- weekday rhythm (Morning origin, Morning destination, All-day mix)
+    profile         VARCHAR(64) NULL,                    -- usage profile (e.g. Morning destination)
+    oper_profile    VARCHAR(64) NULL,                    -- operation profile (e.g. Often empty)
+    rhythm_profile  VARCHAR(64) NULL,                    -- weekday rhythm (e.g. Evening destination)
     model_at        DATETIME    NULL,                    -- end of the training data of the saved models
     features        JSON        NULL,                    -- feature values used, anomaly score, for the dashboard
     PRIMARY KEY (station_id, trained_at),
@@ -104,11 +104,29 @@ CREATE TABLE IF NOT EXISTS station_clusters (
 CREATE TABLE IF NOT EXISTS trip_profiles (
     trip_id     VARCHAR(32) NOT NULL,
     profile_id  TINYINT     NULL,                        -- position in the list of trip profiles
-    profile     VARCHAR(32) NULL,                        -- e.g. Short e-bike hop
+    profile     VARCHAR(64) NULL,                        -- e.g. Round trips
     model_at    DATETIME    NOT NULL,                    -- end of the training data of the saved model
     PRIMARY KEY (trip_id),
     KEY idx_trip_profiles_profile (profile),
     CONSTRAINT fk_trip_profiles_trip FOREIGN KEY (trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Choice of k (ml/README.md): the measures of every k tested by each clustering model at each
+-- training, written once by the ML service. chosen marks the k in use. The algorithm column leaves
+-- room for other clustering methods.
+CREATE TABLE IF NOT EXISTS k_choice (
+    trained_at  DATETIME    NOT NULL,                    -- end of the training data (model_at of the profiles)
+    model       VARCHAR(16) NOT NULL,                    -- usage, oper, rhythm or trip
+    algorithm   VARCHAR(32) NOT NULL,                    -- kmeans
+    k           TINYINT     NOT NULL,
+    inertia     DOUBLE      NOT NULL,                    -- sum of squared distances to the centres (elbow)
+    silhouette  DOUBLE      NULL,                        -- -1 to 1
+    stability   DOUBLE      NULL,                        -- mean adjusted Rand index over the bootstrap samples
+    min_share   DOUBLE      NOT NULL,                    -- share of the points in the smallest cluster
+    valid       BOOLEAN     NOT NULL,                    -- big and stable enough (ML_MIN_CLUSTER_SHARE, ML_MIN_STABILITY)
+    chosen      BOOLEAN     NOT NULL,
+    reason      VARCHAR(16) NULL,                        -- on the chosen row: silhouette or elbow
+    PRIMARY KEY (trained_at, model, algorithm, k)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Dead-letter table: messages that cannot be stored in their own table (processor/PLAN.md, section 3).

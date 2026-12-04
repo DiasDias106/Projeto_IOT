@@ -21,12 +21,14 @@ from datetime import datetime, timedelta
 import numpy as np
 import pandas as pd
 import sklearn
+from mysql.connector import Error as MySQLError, errorcode
 
 from . import anomalies, data, station_profiles, trip_profiles
 from .models import ModelStore
 
 log = logging.getLogger(__name__)
 INSERT_BATCH = 2000   # trip profiles written per INSERT
+CLUSTERINGS = ("usage", "oper", "rhythm", "trip")
 
 
 def _round(v, digits: int = 4):
@@ -50,6 +52,17 @@ def display_features(tables: data.Tables, features: pd.DataFrame) -> pd.DataFram
     out["pct_time_empty"] = features["empty_share"]
     out["pct_time_full"] = features["full_share"]
     return out.astype(float).fillna(0.0)
+
+
+def k_choice_rows(models: dict[str, dict], trained_at: datetime) -> list[tuple]:
+    """Rows of the k_choice table: every k tested by every clustering model at this training."""
+    rows = []
+    for kind in CLUSTERINGS:
+        c = models[kind]["k_choice"]
+        rows += [(trained_at, kind, c["algorithm"], s["k"], s["inertia"], s["silhouette"], s["stability"],
+                  s["min_share"], s["valid"], s["chosen"], c["reason"] if s["chosen"] else None)
+                 for s in c["scores"]]
+    return rows
 
 
 class ProfileService:
@@ -86,6 +99,7 @@ class ProfileService:
                                        for p, row in trip_table.iterrows()}}}}
         self.store.save(models, meta)
         log.info("models trained on %s to %s and saved", window.start, window.end)
+        self._save_k_choice(conn, window.end, models)
 
         cur = conn.cursor()
         try:   # trip profiles always come from the current models
@@ -96,6 +110,25 @@ class ProfileService:
         first = self.assign(conn, at=window.end)
         return {"status": "trained", "window": window.as_dict(), "models": meta["training_summary"],
                 "first_assignment": first}
+
+    def _save_k_choice(self, conn, trained_at: datetime, models: dict[str, dict]) -> None:
+        """Writes the measures of every k tested to k_choice (replacing a training on the same data)."""
+        cur = conn.cursor()
+        try:
+            cur.execute("DELETE FROM k_choice WHERE trained_at = %s", (trained_at,))
+            cur.executemany("INSERT INTO k_choice (trained_at, model, algorithm, k, inertia, silhouette, stability, "
+                            "min_share, valid, chosen, reason) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                            k_choice_rows(models, trained_at))
+            conn.commit()
+        except MySQLError as exc:
+            conn.rollback()
+            if exc.errno != errorcode.ER_NO_SUCH_TABLE:
+                raise
+            # A database created before this table: the profiles still work
+            log.warning("no k_choice table (run scripts/setup.sh --reset); the choice of k is only in "
+                        "the logs and in GET /models")
+        finally:
+            cur.close()
 
     # ------------------------------------------------------------ assignment
 

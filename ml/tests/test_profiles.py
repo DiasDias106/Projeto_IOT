@@ -159,6 +159,19 @@ def test_stage2_window_gets_profiles(stations, station_models, trip_model):
     assert sizes.min() >= 5                            # no profile collapses on new data
 
 
+def test_k_choice_rows_for_mysql(station_models, trip_model):
+    """One row per model and k tested, with exactly one chosen k per model and its reason."""
+    from app.service import k_choice_rows
+    at = datetime(2024, 3, 20)
+    rows = k_choice_rows({**station_models, "trip": trip_model}, at)
+    ks = range(2, choose_k.K_MAX + 1)
+    assert len(rows) == 4 * len(ks)
+    chosen = {(r[1], r[3]): r[10] for r in rows if r[9]}
+    assert chosen == {("usage", 4): "elbow", ("oper", 4): "elbow", ("rhythm", 2): "elbow", ("trip", 4): "elbow"}
+    assert {r[2] for r in rows} == {"kmeans"} and all(r[0] == at for r in rows)
+    assert all(r[10] is None for r in rows if not r[9])
+
+
 # ---------------------------------------------------------------- anomalies
 
 def test_extreme_station_is_flagged_as_anomaly(stage1_features, station_models):

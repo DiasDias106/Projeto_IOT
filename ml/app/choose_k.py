@@ -80,6 +80,7 @@ class Choice:
     """The chosen k, why, its fitted model and the measures of every k tested."""
     k: int
     reason: str               # "silhouette" or "elbow"
+    algorithm: str            # name of the estimator class, e.g. "kmeans"
     elbow: int | None         # k of the elbow of the inertia curve (None: no bend)
     model: object
     scores: list[Score]
@@ -96,7 +97,8 @@ class Choice:
 
     def summary(self) -> dict:
         """The choice and its settings, saved with the model."""
-        return {"k": self.k, "reason": self.reason, "elbow": self.elbow, "k_max": self.scores[-1].k,
+        return {"k": self.k, "reason": self.reason, "algorithm": self.algorithm, "elbow": self.elbow,
+                "k_max": self.scores[-1].k,
                 "min_cluster_share": MIN_CLUSTER_SHARE, "min_stability": MIN_STABILITY,
                 "clear_silhouette": CLEAR_SILHOUETTE, "scores": self.table()}
 
@@ -176,7 +178,8 @@ def choose(z: np.ndarray, factory: Factory, boot_factory: Factory | None = None,
         target = K_MIN if el is None else el
         k, reason = min(valid, key=lambda s: (abs(s.k - target), s.k)).k, "elbow"
 
-    choice = Choice(k=k, reason=reason, elbow=el, model=models[k], scores=scores)
+    choice = Choice(k=k, reason=reason, algorithm=type(models[k]).__name__.lower(), elbow=el,
+                    model=models[k], scores=scores)
     for s in scores:
         log.info("%s k=%d inertia=%.2f silhouette=%.3f stability=%s smallest=%.1f%%%s%s", name, s.k, s.inertia,
                  s.silhouette, "-" if s.stability is None else f"{s.stability:.2f}", 100 * s.min_share,
