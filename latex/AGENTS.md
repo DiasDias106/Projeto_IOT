@@ -14,9 +14,11 @@ DASHBOARD.
   show that they work and to cover what the spec asks the report to describe (see below).
 - Mark every addition with `\extra` and say what it is useful for: for the operator, or for
   trusting the data. An addition without its use is not clear enough.
-- The Introdução has the table of additions (`tab:new`), dashboard first. The Dashboard subsection
-  comes right after Arquitetura and is the longest one, with the table `tab:dash` (per page: what
-  the spec asks, what we added).
+- The Introdução has the table of additions (`tab:new`), dashboard first.
+- The report follows the path of the data: Arquitetura; MQTT (from Client 1 to the database, with
+  Client 1, the topics, QoS and duplicates: one of the most important parts); Segurança, right after
+  MQTT; Processador; Base de dados; ML. The dashboard comes only after that, in its own section
+  (Dashboard), with the table `tab:dash` (per screen: what the spec asks, what we added).
 - Do not write in the report that other groups did the same thing: it is only the reason for this
   focus.
 
@@ -37,11 +39,12 @@ DASHBOARD.
 
 - 4 to 6 pages. The report has 6 full pages now: only about 7 lines are free at the end. Adding
   text means cutting text elsewhere. Check the page count after every change, and where the floats
-  land: `tab:dash` is defined in the Introdução and the screenshot at the start of the Dashboard
-  subsection, so both land next to the dashboard text. A new screenshot with another aspect ratio
+  land: `tab:dash` and the screenshot are defined at the start of the Dashboard section, so both
+  land next to the dashboard text. A new screenshot with another aspect ratio
   changes the layout: rebuild and check that it still fits in 6 pages.
 - Sections, in this order: Introdução (components and features implemented and working), Solução
-  implementada (architecture, then each component: approach, logic, choices), Instalação e execução
+  implementada (architecture, then each component along the path of the data: approach, logic,
+  choices), Dashboard (its own section, after the components), Instalação e execução
   (setup, deployment and the file organisation of the `project` folder), Discussão crítica
   (limitations against the project description, main challenges), and any other content
   (here: Validação).
@@ -53,22 +56,22 @@ DASHBOARD.
 
 | Spec demand | Report |
 |---|---|
-| Report: setup, communication and logic details (section 3) | II (all), III, `tab:topics`, Fig. `fig:arch` |
-| Report: main challenges and difficulties (section 3) | IV-B `sec:challenges` |
+| Report: setup, communication and logic details (section 3) | II (all), III, IV, `tab:topics`, Fig. `fig:arch` |
+| Report: main challenges and difficulties (section 3) | V-B `sec:challenges` |
 | Report: 4 to 6 pages, scientific article template (section 3) | IEEEtran conference, 6 pages |
-| Mosquitto: install, configure, run, port 1883 (we use 8883, the MQTT over TLS port, and say why), reachable from the host (2) | II-C `sec:mqtt` |
-| Processor: 4 functions, data loading, DB, ML calls, dashboard updates (2) | II-E `sec:proc`, numbered (1) to (4) |
-| DB: engine choice justified, Docker install, tables, keys, integration (2) | II-F `sec:db`, `tab:db` |
-| ML: training, testing, validating; patterns and anomalies (2) | II-G `sec:ml` ("Treino, teste e validação", profiles mapped to high demand, low use, often empty or full) |
-| Dashboard technology (Node-RED suggested; justify only if different) (2) | II-B first sentence |
-| TLS on all communications (2) | II-H `sec:sec`, Fig. `fig:arch` |
-| Client 1: host or container (justify), timing, timestamps, reconnection, TLS, speed (2.1) | II-D `sec:client1` |
-| Assumptions (i) energy, (ii) tariff, (iii) user type; refinements justified (2.1) | II-E "Pressupostos" (full tariff, minute rounding, e-bike surcharge on every minute, worked example) |
-| Imperfect data: no end station, outside area, very short or long, update gaps, rebalancing (2.1) | II-F "Dados imperfeitos": the first three in `tab:flags`, the last two as bullets |
-| Stage 1 dashboard a to f, periods set in the dashboard (1) | II-B Historical Analytics (each point named after its widget) |
-| Stage 2 dashboard a to c (1) | II-B Live Operations (a, b), Station Profiles (c) |
-| Stage 2 stored in the DB and shown in the stage 1 dashboard (1) | II-B Historical Analytics, II-E |
-| Installation (asked by the authors: must be clear) | III `sec:install`, numbered steps, prerequisites per OS, stop and reset |
+| Mosquitto: install, configure, run, port 1883 (we use 8883, the MQTT over TLS port, and say why), reachable from the host (2) | II-B `sec:mqtt` |
+| Processor: 4 functions, data loading, DB, ML calls, dashboard updates (2) | II-D `sec:proc`, numbered (1) to (4) |
+| DB: engine choice justified, Docker install, tables, keys, integration (2) | II-E `sec:db`, `tab:db` |
+| ML: training, testing, validating; patterns and anomalies (2) | II-F `sec:ml` ("Treino, teste e validação", profiles mapped to high demand, low use, often empty or full) |
+| Dashboard technology (Node-RED suggested; justify only if different) (2) | III `sec:dash`, first sentence |
+| TLS on all communications (2) | II-C `sec:sec`, Fig. `fig:arch` |
+| Client 1: host or container (justify), timing, timestamps, reconnection, TLS, speed (2.1) | II-B `sec:client1` (inside MQTT) |
+| Assumptions (i) energy, (ii) tariff, (iii) user type; refinements justified (2.1) | II-D "Pressupostos" (full tariff, minute rounding, e-bike surcharge on every minute, worked example) |
+| Imperfect data: no end station, outside area, very short or long, update gaps, rebalancing (2.1) | II-E "Dados imperfeitos": the first three in `tab:flags`, the last two as bullets |
+| Stage 1 dashboard a to f, periods set in the dashboard (1) | III Historical Analytics (each point named after its widget) |
+| Stage 2 dashboard a to c (1) | III Live Operations (a, b), Station Profiles (c) |
+| Stage 2 stored in the DB and shown in the stage 1 dashboard (1) | III Historical Analytics, II-D |
+| Installation (asked by the authors: must be clear) | IV `sec:install`, numbered steps, prerequisites per OS, stop and reset |
 - This is a technical report, not a research paper: no related work, no state of the art, no
   references section.
 - Work beyond the spec is marked with `\extra` (a star).

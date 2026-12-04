@@ -122,24 +122,6 @@ Testes automáticos & confirmar que tudo funciona depois de cada alteração \\
 \end{tabular}
 \end{table}
 
-\begin{table*}[t]
-\caption{Páginas do dashboard: o que o enunciado pede e o que acrescentámos}
-\label{tab:dash}
-\centering
-\footnotesize
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.35\textwidth}>{\raggedright\arraybackslash}p{0.47\textwidth}@{}}
-\toprule
-\textbf{Página} & \textbf{Pedido no enunciado} & \textbf{Acrescentámos\extra} \\
-\midrule
-Todas & (nada) & barra de estado: broker, base de dados, dados ao vivo, hora dos dados e alarmes de cada nível; botão de ajuda \\ \midrule
-Live Operations & bicicletas em uso, ocupação das estações, viagens, energia e duração ao longo do tempo; ver as estações com procura elevada, vazias, cheias ou pouco usadas & alarmes com três níveis de gravidade e o tempo no estado; estações fora de serviço; mapa com o estado atual; um quadrado por estação, que se pode ordenar; painel com os detalhes da estação \\ \midrule
-Station Profiles & perfil de cada estação e evolução dos perfis & descrição automática de cada perfil; estações anómalas; silhueta em cada atualização \\ \midrule
-Historical Analytics & pontos a--f da etapa~1, com o período escolhido pelo operador & filtro de qualidade; hora do dia e dia da semana; atalhos de período; modo ao vivo; distribuição das durações; CSV \\ \midrule
-System Health & (página nova) & estado dos serviços; dados por etapa; flags de qualidade; mensagens rejeitadas; estações com problemas ou sem comunicar \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
 \section{Solução implementada}
 
 \subsection{Arquitetura}
@@ -186,103 +168,7 @@ viagens abertas, o tempo vazio ou cheio, os alarmes, os valores ao vivo e a atua
 Chamamos-lhe a hora dos dados. Assim, o resultado não depende da velocidade do Cliente~1: os três
 dias da etapa~2 dão o mesmo resultado em tempo real ou em pouco mais de um minuto.
 
-\subsection{Dashboard}
-\label{sec:dash}
-
-Usamos o Node-RED 4.0, a tecnologia sugerida no enunciado. O dashboard tem quatro páginas, com os
-nomes em inglês. A Tabela~\ref{tab:dash} mostra, para cada página, o que o enunciado pede e o que
-acrescentámos. Os acréscimos ajudam o operador a responder a três perguntas: onde há um problema,
-quão urgente é e se pode confiar nos números.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.74\textwidth]{figs/dashboard-historical.png}
-\caption{Parte da página Historical Analytics, com os dados das duas etapas, por dia: viagens,
-energia, duração, período do dia e receita. Todos, exceto a energia, separam membros e ocasionais.}
-\label{fig:dash}
-\end{figure*}
-
-\subsubsection{Em todas as páginas\extra}
-No topo há uma barra de estado. Mostra se o broker, a base de
-dados e o resumo ao vivo funcionam, a hora dos dados e quantos alarmes há de cada nível (assim 
-o operador sabe sempre se os números estão atualizados); um clique abre a página Live Operations.
-Cada página tem um botão de ajuda, que explica o que ela mostra.
-
-\subsubsection{Live Operations}
-Mostra os pontos a e b da etapa~2: bicicletas em uso e disponíveis, estações
-vazias e cheias, e viagens, energia e duração por hora nas últimas 24~h. Acrescentámos:
-\begin{itemize}
-\item \textbf{Alarmes com três níveis\extra:} crítico (estação vazia há mais de 1~h, ou fora de
-serviço), aviso (cheia há mais de 1~h) e informação (as 5 estações com mais partidas nas últimas
-3~h, e as estações sem partidas em 24~h). O operador vê primeiro o mais urgente.
-\item \textbf{Mapa ao vivo\extra:} cada estação tem a cor do seu estado (normal, vazia, cheia ou
-fora de serviço).
-\item \textbf{Um quadrado por estação\extra,} com a ocupação. Pode ordenar-se pela ocupação, pelo
-nome, pelo tempo no estado atual ou pelas partidas nas últimas 3~h.
-\item \textbf{Painel da estação\extra:} um clique num quadrado ou num alarme mostra tudo sobre a
-estação: bicicletas clássicas e elétricas, docas livres, bicicletas e docas avariadas, se está a
-alugar e a receber, há quanto tempo está no estado atual, as partidas nas últimas 3~h e 24~h, o seu
-perfil e se é anómala.
-\end{itemize}
-Assim, o operador sabe onde levar bicicletas.
-
-\subsubsection{Station Profiles}
-Mostra o ponto c da etapa~2: um mapa com a cor do perfil de cada
-estação, a tabela dos perfis, o número de estações por perfil em cada atualização e as estações que
-mudaram de perfil. Acrescentámos:
-\begin{itemize}
-\item \textbf{Descrição automática de cada perfil\extra,} a partir das variáveis em que o perfil
-mais se afasta da média da rede (por exemplo, \emph{high demand} ou \emph{often empty}). O operador
-percebe o perfil sem ler a tabela.
-\item \textbf{Estações anómalas\extra:} as que não se parecem com nenhuma outra
-(Secção~\ref{sec:ml}). São as primeiras a analisar.
-\item \textbf{Silhueta em cada atualização\extra:} a silhueta mede, de $-1$ a 1, se cada estação
-está mais perto das estações do seu perfil do que das do perfil mais próximo. Perto de 1, os
-perfis estão bem separados; perto de 0, sobrepõem-se. O gráfico mostra se isto se mantém com os
-dados novos.
-\end{itemize}
-
-\subsubsection{Historical Analytics}
-Mostra os pontos a--f da etapa~1 (Fig.~\ref{fig:dash}): Trip Volume (a),
-Energy Consumption (b), Trip Duration (c), Time of Day (d), Revenue (e) e a tabela Station
-Utilisation (f). O operador escolhe as datas de início e de fim e a granularidade. Como a página lê
-sempre a base de dados, os dados da etapa~2 também aparecem aqui, como pede o enunciado.
-Acrescentámos:
-\begin{itemize}
-\item \textbf{Filtro de qualidade\extra:} por omissão, só as viagens \code{OK}. O operador pode ver
-todas, ou só as de uma flag (por exemplo, as viagens sem fim).
-\item \textbf{Mais granularidades\extra:} além da hora e do dia, a hora do dia e o dia da semana, em
-média por dia.
-\item \textbf{Atalhos de período\extra} (todo o dataset, etapa~1, etapa~2) e \textbf{modo ao
-vivo\extra}, que atualiza tudo a cada segundo, para ver os dados da etapa~2 a chegar.
-\item \textbf{Números-resumo e distribuição das durações\extra:} totais e médias por tipo de
-utilizador, e as viagens com menos de 5~min, de 5 a 15, de 15 a 30, de 30 a 60 e com mais de
-60~min.
-\item \textbf{Tabela das estações} (ponto f) com pesquisa, filtro por cidade, ordenação por
-qualquer coluna, explicação de cada coluna e exportação para CSV\extra. As estações vazias pelo
-menos 20\% do tempo ficam a vermelho, e as cheias pelo menos 10\% a laranja.
-\end{itemize}
-
-\subsubsection{System Health (página nova)\extra}
-Mostra:
-\begin{itemize}
-\item o estado de cada serviço: broker, base de dados (com o tempo de resposta), resumo ao vivo e
-ML (data da última atualização dos perfis);
-\item os dados de cada etapa e as viagens que não terminaram;
-\item quantas linhas têm cada flag de qualidade, e as mensagens rejeitadas, com o motivo e um
-exemplo;
-\item as estações com mais problemas nos dados, e as que não comunicam há mais tempo (a âmbar a
-partir de 6~h, o que pode indicar um sensor avariado).
-\end{itemize}
-Serve para confiar nos números do dashboard e para encontrar sensores com problemas.
-
-\subsubsection{Como os dados chegam ao dashboard}
-Os valores ao vivo chegam por MQTT, sem consultar a base
-de dados: o estado de cada estação quando muda, e um resumo a cada 2~s. Os gráficos e as tabelas
-consultam o MySQL a cada 10~s (Live Operations) ou 60~s (Historical Analytics), e quando o operador
-muda os filtros.
-
-\subsection{Broker MQTT e tópicos}
+\subsection{MQTT: do Cliente~1 à base de dados}
 \label{sec:mqtt}
 
 Usamos a imagem oficial do Mosquitto 2.0.20, com a nossa configuração. Tem uma só porta, a 8883,
@@ -312,7 +198,7 @@ do enunciado. Os internos levam ao dashboard o estado de cada estação e um res
 \end{tabular}
 \end{table}
 
-\subsection{Cliente 1}
+\subsubsection{Cliente 1}
 \label{sec:client1}
 
 O Cliente~1 (\code{client1/publisher.py}) corre no host, e não num contentor (o enunciado permite as
@@ -336,6 +222,22 @@ processador. Uma password errada termina o Cliente~1, porque repetir não resolv
 \end{itemize}
 A \code{-{}-speed 3600}, os três dias demoram 72,1~s (71,9~s em teoria), com um atraso máximo de
 0,08~s.
+
+\subsection{Segurança}
+\label{sec:sec}
+
+Usamos TLS em todas as ligações (Fig.~\ref{fig:arch}), com uma autoridade de certificação (CA) do
+grupo, criada com OpenSSL. Cada serviço tem o seu certificado, e cada cliente verifica o
+certificado e o nome do servidor. Acrescentámos\extra:
+\begin{itemize}
+\item \textbf{MQTT:} sem acesso anónimo, e um utilizador por cliente. Uma lista de permissões (ACL)
+dá a cada um só o que precisa: o \code{client1} só publica nos tópicos das estações, o
+\code{processor} lê-os e publica em \code{internal/\#}, e o \code{nodered} só lê
+\code{internal/\#}.
+\item \textbf{MySQL:} ligações só com TLS, e um utilizador por serviço: o processador escreve os
+dados, o ML só escreve os perfis e o Node-RED só lê.
+\item \textbf{Passwords:} geradas ao acaso no \code{.env}, que nunca vai para o git.
+\end{itemize}
 
 \subsection{Processador}
 \label{sec:proc}
@@ -512,21 +414,120 @@ perde-se o perfil mais útil para o rebalanceamento. Mantivemos os valores dos n
 \end{itemize}
 Na etapa~2 houve 11 atualizações, com 0 a 6 estações a mudar de perfil em cada uma.
 
-\subsection{Segurança}
-\label{sec:sec}
+\section{Dashboard}
+\label{sec:dash}
 
-Usamos TLS em todas as ligações (Fig.~\ref{fig:arch}), com uma autoridade de certificação (CA) do
-grupo, criada com OpenSSL. Cada serviço tem o seu certificado, e cada cliente verifica o
-certificado e o nome do servidor. Acrescentámos\extra:
+\begin{table*}[t]
+\caption{Páginas do dashboard: o que o enunciado pede e o que acrescentámos}
+\label{tab:dash}
+\centering
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.35\textwidth}>{\raggedright\arraybackslash}p{0.47\textwidth}@{}}
+\toprule
+\textbf{Página} & \textbf{Pedido no enunciado} & \textbf{Acrescentámos\extra} \\
+\midrule
+Todas & (nada) & barra de estado: broker, base de dados, dados ao vivo, hora dos dados e alarmes de cada nível; botão de ajuda \\ \midrule
+Live Operations & bicicletas em uso, ocupação das estações, viagens, energia e duração ao longo do tempo; ver as estações com procura elevada, vazias, cheias ou pouco usadas & alarmes com três níveis de gravidade e o tempo no estado; estações fora de serviço; mapa com o estado atual; um quadrado por estação, que se pode ordenar; painel com os detalhes da estação \\ \midrule
+Station Profiles & perfil de cada estação e evolução dos perfis & descrição automática de cada perfil; estações anómalas; silhueta em cada atualização \\ \midrule
+Historical Analytics & pontos a--f da etapa~1, com o período escolhido pelo operador & filtro de qualidade; hora do dia e dia da semana; atalhos de período; modo ao vivo; distribuição das durações; CSV \\ \midrule
+System Health & (página nova) & estado dos serviços; dados por etapa; flags de qualidade; mensagens rejeitadas; estações com problemas ou sem comunicar \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+Usamos o Node-RED 4.0, a tecnologia sugerida no enunciado. O dashboard tem quatro páginas, com os
+nomes em inglês. A Tabela~\ref{tab:dash} mostra, para cada página, o que o enunciado pede e o que
+acrescentámos. Os acréscimos ajudam o operador a responder a três perguntas: onde há um problema,
+quão urgente é e se pode confiar nos números.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.74\textwidth]{figs/dashboard-historical.png}
+\caption{Parte da página Historical Analytics, com os dados das duas etapas, por dia: viagens,
+energia, duração, período do dia e receita. Todos, exceto a energia, separam membros e ocasionais.}
+\label{fig:dash}
+\end{figure*}
+
+\subsubsection{Em todas as páginas\extra}
+No topo há uma barra de estado. Mostra se o broker, a base de
+dados e o resumo ao vivo funcionam, a hora dos dados e quantos alarmes há de cada nível (assim 
+o operador sabe sempre se os números estão atualizados); um clique abre a página Live Operations.
+Cada página tem um botão de ajuda, que explica o que ela mostra.
+
+\subsubsection{Live Operations}
+Mostra os pontos a e b da etapa~2: bicicletas em uso e disponíveis, estações
+vazias e cheias, e viagens, energia e duração por hora nas últimas 24~h. Acrescentámos:
 \begin{itemize}
-\item \textbf{MQTT:} sem acesso anónimo, e um utilizador por cliente. Uma lista de permissões (ACL)
-dá a cada um só o que precisa: o \code{client1} só publica nos tópicos das estações, o
-\code{processor} lê-os e publica em \code{internal/\#}, e o \code{nodered} só lê
-\code{internal/\#}.
-\item \textbf{MySQL:} ligações só com TLS, e um utilizador por serviço: o processador escreve os
-dados, o ML só escreve os perfis e o Node-RED só lê.
-\item \textbf{Passwords:} geradas ao acaso no \code{.env}, que nunca vai para o git.
+\item \textbf{Alarmes com três níveis\extra:} crítico (estação vazia há mais de 1~h, ou fora de
+serviço), aviso (cheia há mais de 1~h) e informação (as 5 estações com mais partidas nas últimas
+3~h, e as estações sem partidas em 24~h). O operador vê primeiro o mais urgente.
+\item \textbf{Mapa ao vivo\extra:} cada estação tem a cor do seu estado (normal, vazia, cheia ou
+fora de serviço).
+\item \textbf{Um quadrado por estação\extra,} com a ocupação. Pode ordenar-se pela ocupação, pelo
+nome, pelo tempo no estado atual ou pelas partidas nas últimas 3~h.
+\item \textbf{Painel da estação\extra:} um clique num quadrado ou num alarme mostra tudo sobre a
+estação: bicicletas clássicas e elétricas, docas livres, bicicletas e docas avariadas, se está a
+alugar e a receber, há quanto tempo está no estado atual, as partidas nas últimas 3~h e 24~h, o seu
+perfil e se é anómala.
 \end{itemize}
+Assim, o operador sabe onde levar bicicletas.
+
+\subsubsection{Station Profiles}
+Mostra o ponto c da etapa~2: um mapa com a cor do perfil de cada
+estação, a tabela dos perfis, o número de estações por perfil em cada atualização e as estações que
+mudaram de perfil. Acrescentámos:
+\begin{itemize}
+\item \textbf{Descrição automática de cada perfil\extra,} a partir das variáveis em que o perfil
+mais se afasta da média da rede (por exemplo, \emph{high demand} ou \emph{often empty}). O operador
+percebe o perfil sem ler a tabela.
+\item \textbf{Estações anómalas\extra:} as que não se parecem com nenhuma outra
+(Secção~\ref{sec:ml}). São as primeiras a analisar.
+\item \textbf{Silhueta em cada atualização\extra:} a silhueta mede, de $-1$ a 1, se cada estação
+está mais perto das estações do seu perfil do que das do perfil mais próximo. Perto de 1, os
+perfis estão bem separados; perto de 0, sobrepõem-se. O gráfico mostra se isto se mantém com os
+dados novos.
+\end{itemize}
+
+\subsubsection{Historical Analytics}
+Mostra os pontos a--f da etapa~1 (Fig.~\ref{fig:dash}): Trip Volume (a),
+Energy Consumption (b), Trip Duration (c), Time of Day (d), Revenue (e) e a tabela Station
+Utilisation (f). O operador escolhe as datas de início e de fim e a granularidade. Como a página lê
+sempre a base de dados, os dados da etapa~2 também aparecem aqui, como pede o enunciado.
+Acrescentámos:
+\begin{itemize}
+\item \textbf{Filtro de qualidade\extra:} por omissão, só as viagens \code{OK}. O operador pode ver
+todas, ou só as de uma flag (por exemplo, as viagens sem fim).
+\item \textbf{Mais granularidades\extra:} além da hora e do dia, a hora do dia e o dia da semana, em
+média por dia.
+\item \textbf{Atalhos de período\extra} (todo o dataset, etapa~1, etapa~2) e \textbf{modo ao
+vivo\extra}, que atualiza tudo a cada segundo, para ver os dados da etapa~2 a chegar.
+\item \textbf{Números-resumo e distribuição das durações\extra:} totais e médias por tipo de
+utilizador, e as viagens com menos de 5~min, de 5 a 15, de 15 a 30, de 30 a 60 e com mais de
+60~min.
+\item \textbf{Tabela das estações} (ponto f) com pesquisa, filtro por cidade, ordenação por
+qualquer coluna, explicação de cada coluna e exportação para CSV\extra. As estações vazias pelo
+menos 20\% do tempo ficam a vermelho, e as cheias pelo menos 10\% a laranja.
+\end{itemize}
+
+\subsubsection{System Health (página nova)\extra}
+Mostra:
+\begin{itemize}
+\item o estado de cada serviço: broker, base de dados (com o tempo de resposta), resumo ao vivo e
+ML (data da última atualização dos perfis);
+\item os dados de cada etapa e as viagens que não terminaram;
+\item quantas linhas têm cada flag de qualidade, e as mensagens rejeitadas, com o motivo e um
+exemplo;
+\item as estações com mais problemas nos dados, e as que não comunicam há mais tempo (a âmbar a
+partir de 6~h, o que pode indicar um sensor avariado).
+\end{itemize}
+Serve para confiar nos números do dashboard e para encontrar sensores com problemas.
+
+\subsubsection{Como os dados chegam ao dashboard}
+Os valores ao vivo chegam por MQTT, sem consultar a base
+de dados: o estado de cada estação quando muda, e um resumo a cada 2~s. Os gráficos e as tabelas
+consultam o MySQL a cada 10~s (Live Operations) ou 60~s (Historical Analytics), e quando o operador
+muda os filtros.
 
 \section{Instalação e execução}
 \label{sec:install}
