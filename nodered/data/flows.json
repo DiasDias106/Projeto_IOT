@@ -269,21 +269,21 @@
     "type": "tab",
     "label": "Historical Analytics",
     "disabled": false,
-    "info": "Historical Analytics page (stage 1 and stage 2 data from MySQL).\n\nThe filter form sends the period, granularity and quality flag to *Dispatch Queries*, which runs six queries and echoes the filter in use back to the form. Refreshed every 60 s, or every second when Live mode is on (*Live mode tick 1 s*; the formatters skip widgets whose data did not change)."
+    "info": "**FIFTH SERVICE - Dashboard (Node-RED)**\n\nHistorical Analytics page (stage 1 and stage 2 data from MySQL).\n\nThe filter form sends the period, granularity and quality flag to *Dispatch Queries*, which runs six queries and echoes the filter in use back to the form. Refreshed every 60 s, or every second when Live mode is on (*Live mode tick 1 s*; the formatters skip widgets whose data did not change)."
   },
   {
     "id": "flow_s2_id",
     "type": "tab",
     "label": "Live Operations",
     "disabled": false,
-    "info": "Live Operations page. Station state arrives over MQTT (`internal/status/+`, retained) and the KPIs every SUMMARY_INTERVAL_S seconds (`internal/live_summary`). The 24 h trend and the demand used by the alarms come from MySQL every 10 s. The broker connection, the live summary and the alarm counts also go to the System Health flow, which drives the status bar on every page."
+    "info": "**FIFTH SERVICE - Dashboard (Node-RED)**\n\nLive Operations page. Station state arrives over MQTT (`internal/status/+`, retained) and the KPIs every SUMMARY_INTERVAL_S seconds (`internal/live_summary`). The 24 h trend and the demand used by the alarms come from MySQL every 10 s. The broker connection, the live summary and the alarm counts also go to the System Health flow, which drives the status bar on every page."
   },
   {
     "id": "flow_clusters_id",
     "type": "tab",
     "label": "Map",
     "disabled": false,
-    "info": "Station Profiles page: markers coloured by the K-Means profile, profile table, anomalies (Isolation Forest) and how the profiles evolve. The latest profiles are also shared in global context (`clusters`, `profileInfo`, `anomalies`) for the station panel on Live Operations."
+    "info": "**FIFTH SERVICE - Dashboard (Node-RED)**\n\nStation Profiles page: markers coloured by the K-Means profile, profile table, anomalies (Isolation Forest) and how the profiles evolve. The latest profiles are also shared in global context (`clusters`, `profileInfo`, `anomalies`) for the station panel on Live Operations."
   },
   {
     "id": "inject_s1_boot",
@@ -917,7 +917,7 @@
     "type": "function",
     "z": "flow_s2_id",
     "name": "Extract KPIs",
-    "func": "if (!msg.payload) return null;\nvar p = msg.payload;\nreturn [\n    { payload: p.active_trips || 0, topic: \"active_trips\" },\n    { payload: p.total_bikes_avail || 0, topic: \"total_bikes_avail\" },\n    { payload: p.total_ebikes_avail || 0, topic: \"total_ebikes_avail\" },\n    { payload: (p.stage2_energy_kwh || 0).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), topic: \"stage2_energy_kwh\" },\n    { payload: (p.stage2_avg_duration_min || 0).toLocaleString('pt-PT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), topic: \"stage2_avg_duration_min\" },\n    { payload: (p.stations_empty || 0) + ' empty / ' + (p.stations_full || 0) + ' full' },\n    { payload: (p.stage2_trips || 0).toLocaleString('pt-PT') + ' trips | event time ' + String(p.last_event_ts || '-').replace('T', ' ').replace(/^(\\d{4})-(\\d{2})-(\\d{2})/, '$3/$2/$1') }\n];\n",
+    "func": "// Splits the live summary of the Processor into one message per KPI widget.\nif (!msg.payload) return null;\nvar p = msg.payload;\nreturn [\n    { payload: p.active_trips || 0, topic: \"active_trips\" },\n    { payload: p.total_bikes_avail || 0, topic: \"total_bikes_avail\" },\n    { payload: p.total_ebikes_avail || 0, topic: \"total_ebikes_avail\" },\n    { payload: (p.stage2_energy_kwh || 0).toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), topic: \"stage2_energy_kwh\" },\n    { payload: (p.stage2_avg_duration_min || 0).toLocaleString('pt-PT', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), topic: \"stage2_avg_duration_min\" },\n    { payload: (p.stations_empty || 0) + ' empty / ' + (p.stations_full || 0) + ' full' },\n    { payload: (p.stage2_trips || 0).toLocaleString('pt-PT') + ' trips | event time ' + String(p.last_event_ts || '-').replace('T', ' ').replace(/^(\\d{4})-(\\d{2})-(\\d{2})/, '$3/$2/$1') }\n];\n",
     "outputs": 7,
     "timeout": 0,
     "noerr": 0,
@@ -1190,7 +1190,7 @@
         "sql_clusters"
       ]
     ],
-    "func": "msg.topic = \"SELECT station_id, cluster, k, trained_at FROM station_clusters \" +\n    \"WHERE trained_at = (SELECT MAX(trained_at) FROM station_clusters);\";\nmsg.payload = {};\nreturn msg;"
+    "func": "// Query: profile of every station in the newest ML assignment.\nmsg.topic = \"SELECT station_id, cluster, k, trained_at FROM station_clusters \" +\n    \"WHERE trained_at = (SELECT MAX(trained_at) FROM station_clusters);\";\nmsg.payload = {};\nreturn msg;"
   },
   {
     "id": "sql_clusters",
@@ -1219,7 +1219,7 @@
         "worldmap_node_id"
       ]
     ],
-    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar clusters = {};\nrows.forEach(function(r) { clusters[r.station_id] = { cluster: r.cluster, k: r.k, trained_at: r.trained_at }; });\nvar before = JSON.stringify(flow.get('clusters') || {});\nflow.set('clusters', clusters);\nglobal.set('clusters', clusters);   // station panel on Live Operations\nif (JSON.stringify(clusters) === before) return null;   // nothing new since the last check\nvar stations = flow.get('stations') || {};\nvar marker = global.get('stationMarker');\nreturn [Object.keys(stations).map(function(id) { return { payload: marker(stations[id], clusters) }; })];"
+    "func": "// Keeps the station profiles and recolours the map markers when they change.\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar clusters = {};\nrows.forEach(function(r) { clusters[r.station_id] = { cluster: r.cluster, k: r.k, trained_at: r.trained_at }; });\nvar before = JSON.stringify(flow.get('clusters') || {});\nflow.set('clusters', clusters);\nglobal.set('clusters', clusters);   // station panel on Live Operations\nif (JSON.stringify(clusters) === before) return null;   // nothing new since the last check\nvar stations = flow.get('stations') || {};\nvar marker = global.get('stationMarker');\nreturn [Object.keys(stations).map(function(id) { return { payload: marker(stations[id], clusters) }; })];"
   },
   {
     "id": "fn_marker_helper",
@@ -1230,8 +1230,8 @@
     "x": 180,
     "y": 240,
     "wires": [],
-    "initialize": "// Shared by Station Marker and Recolour Markers. Profile 0 = least used (ml/app/model.py).\nvar COLOURS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];\nglobal.set('stationMarker', function(s, clusters) {\n    var c = clusters[s.station_id];\n    var flagged = s.quality_flag && s.quality_flag !== 'OK';\n    var info = c ? (global.get('profileInfo') || {})[c.cluster] : null;\n    var now = s.num_bikes_available === 0 ? 'empty' : (s.num_docks_available === 0 ? 'full' : 'bikes and docks available');\n    return {\n        name: s.name || s.station_id,\n        lat: s.lat,\n        lon: s.lon,\n        icon: 'fa-bicycle',\n        iconColor: flagged ? '#000000' : (c ? COLOURS[c.cluster % COLOURS.length] : '#888888'),\n        layer: c ? 'Profile ' + c.cluster : 'No profile yet',\n        station_id: s.station_id,\n        profile: c ? c.cluster + ' of ' + c.k + (info && info.tags ? ': ' + info.tags : '') + ' (0 = least used)' : 'none yet',\n        bikes: s.num_bikes_available + ' (' + s.num_ebikes_available + ' e-bikes)',\n        docks: s.num_docks_available + ' of ' + s.capacity,\n        now: now,\n        quality: s.quality_flag,\n        updated: String(s.ts || '').replace('T', ' ').replace(/^(\\d{4})-(\\d{2})-(\\d{2})/, '$3/$2/$1')\n    };\n});",
-    "func": "return null;"
+    "initialize": "// Shared by Station Marker and Recolour Markers. Profile 0 = least used (ORDER in ml/app/station_profiles.py).\nvar COLOURS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];\nglobal.set('stationMarker', function(s, clusters) {\n    var c = clusters[s.station_id];\n    var flagged = s.quality_flag && s.quality_flag !== 'OK';\n    var info = c ? (global.get('profileInfo') || {})[c.cluster] : null;\n    var now = s.num_bikes_available === 0 ? 'empty' : (s.num_docks_available === 0 ? 'full' : 'bikes and docks available');\n    return {\n        name: s.name || s.station_id,\n        lat: s.lat,\n        lon: s.lon,\n        icon: 'fa-bicycle',\n        iconColor: flagged ? '#000000' : (c ? COLOURS[c.cluster % COLOURS.length] : '#888888'),\n        layer: c ? 'Profile ' + c.cluster : 'No profile yet',\n        station_id: s.station_id,\n        profile: c ? c.cluster + ' of ' + c.k + (info && info.tags ? ': ' + info.tags : '') + ' (0 = least used)' : 'none yet',\n        bikes: s.num_bikes_available + ' (' + s.num_ebikes_available + ' e-bikes)',\n        docks: s.num_docks_available + ' of ' + s.capacity,\n        now: now,\n        quality: s.quality_flag,\n        updated: String(s.ts || '').replace('T', ' ').replace(/^(\\d{4})-(\\d{2})-(\\d{2})/, '$3/$2/$1')\n    };\n});",
+    "func": "// Does nothing per message: On Start defines the marker style shared by the map nodes.\nreturn null;"
   },
   {
     "id": "txt_live_emptyfull",
@@ -1379,7 +1379,7 @@
     "type": "function",
     "z": "flow_s2_id",
     "name": "Format 24 h trend",
-    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar labels = rows.map(function(r) { return String(r.h).replace(/^(\\d{2})-(\\d{2})/, '$2/$1'); });   // MM-DD HH:00 -> DD/MM HH:00\nvar cum = 0;\nreturn [\n    { payload: [{ series: ['Member', 'Casual'], labels: labels,\n        data: [rows.map(function(r) { return Number(r.trips) - Number(r.casual); }), rows.map(function(r) { return Number(r.casual); })] }] },\n    { payload: [{ series: ['kWh per hour', 'Cumulative kWh'], labels: labels,\n        data: [rows.map(function(r) { return Number(r.kwh); }), rows.map(function(r) { cum += Number(r.kwh); return Math.round(cum * 100) / 100; })] }] },\n    { payload: [{ series: ['Avg duration (min)'], labels: labels, data: [rows.map(function(r) { return Number(r.avg_min || 0); })] }] }\n];\n",
+    "func": "// Turns the rows of the last 24 h into the three trend charts.\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar labels = rows.map(function(r) { return String(r.h).replace(/^(\\d{2})-(\\d{2})/, '$2/$1'); });   // MM-DD HH:00 -> DD/MM HH:00\nvar cum = 0;\nreturn [\n    { payload: [{ series: ['Member', 'Casual'], labels: labels,\n        data: [rows.map(function(r) { return Number(r.trips) - Number(r.casual); }), rows.map(function(r) { return Number(r.casual); })] }] },\n    { payload: [{ series: ['kWh per hour', 'Cumulative kWh'], labels: labels,\n        data: [rows.map(function(r) { return Number(r.kwh); }), rows.map(function(r) { cum += Number(r.kwh); return Math.round(cum * 100) / 100; })] }] },\n    { payload: [{ series: ['Avg duration (min)'], labels: labels, data: [rows.map(function(r) { return Number(r.avg_min || 0); })] }] }\n];\n",
     "outputs": 3,
     "timeout": 0,
     "noerr": 0,
@@ -1515,7 +1515,7 @@
     "type": "function",
     "z": "flow_s2_id",
     "name": "Store demand",
-    "func": "flow.set('demand', Array.isArray(msg.payload) ? msg.payload : []);\nreturn null;\n",
+    "func": "// Keeps the high-demand rows (last 3 h) for the alarms (Build occupancy + alerts).\nflow.set('demand', Array.isArray(msg.payload) ? msg.payload : []);\nreturn null;\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -1553,7 +1553,7 @@
     "type": "function",
     "z": "flow_s2_id",
     "name": "Store station state",
-    "func": "var s = msg.payload;\nif (!s || !s.station_id) return null;\nvar st = flow.get('stations') || {};\nst[s.station_id] = s;\nflow.set('stations', st);\nreturn null;\n",
+    "func": "// Keeps the newest state of each station (internal/status/<id>) in flow context.\nvar s = msg.payload;\nif (!s || !s.station_id) return null;\nvar st = flow.get('stations') || {};\nst[s.station_id] = s;\nflow.set('stations', st);\nreturn null;\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -1684,7 +1684,7 @@
     "type": "function",
     "z": "flow_clusters_id",
     "name": "SQL: profiles + evolution",
-    "func": "var latest = \"(SELECT MAX(trained_at) FROM station_clusters)\";\nvar profiles = \"SELECT cluster, COUNT(*) AS n, MAX(k) AS k, MAX(silhouette) AS silhouette, DATE_FORMAT(MAX(trained_at), '%d/%m/%Y %H:%i') AS trained_at, \" +\n    \"AVG(JSON_EXTRACT(features, '$.trips_per_dock_per_day')) AS turnover, \" +\n    \"AVG(JSON_EXTRACT(features, '$.net_flow')) AS net_flow, \" +\n    \"AVG(JSON_EXTRACT(features, '$.mean_duration_s')) AS duration_s, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_ebike')) AS ebike, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_casual')) AS casual, \" +\n    \"AVG(JSON_EXTRACT(features, '$.occupancy_rate')) AS occupancy, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_time_empty')) AS pct_empty, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_time_full')) AS pct_full, \" +\n    \"GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ') AS stations \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"WHERE trained_at = \" + latest + \" GROUP BY cluster ORDER BY cluster;\";\nvar evolution = \"SELECT DATE_FORMAT(trained_at, '%d/%m %H:%i') AS t, MAX(k) AS k, MAX(silhouette) AS silhouette, \" +\n    \"SUM(cluster = 0) AS c0, SUM(cluster = 1) AS c1, SUM(cluster = 2) AS c2, SUM(cluster = 3) AS c3, SUM(cluster = 4) AS c4 \" +\n    \"FROM station_clusters GROUP BY trained_at ORDER BY trained_at;\";\nvar changes = \"SELECT s.name, p.cluster AS prev, c.cluster AS cur \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"JOIN station_clusters p ON p.station_id = c.station_id AND p.trained_at = \" +\n    \"(SELECT MAX(trained_at) FROM station_clusters WHERE trained_at < \" + latest + \") \" +\n    \"WHERE c.trained_at = \" + latest + \" AND c.cluster <> p.cluster ORDER BY s.name;\";\nvar anomalies = \"SELECT s.station_id, s.name, c.cluster, JSON_EXTRACT(features, '$.anomaly_score') AS score, \" +\n    \"JSON_EXTRACT(features, '$.net_flow') AS net_flow, JSON_EXTRACT(features, '$.trips_per_dock_per_day') AS turnover, \" +\n    \"JSON_EXTRACT(features, '$.pct_time_empty') AS pct_empty, JSON_EXTRACT(features, '$.pct_time_full') AS pct_full \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"WHERE c.trained_at = \" + latest + \" AND JSON_UNQUOTE(JSON_EXTRACT(features, '$.is_anomaly')) = 'true' \" +\n    \"ORDER BY score DESC;\";\nreturn [{ topic: profiles, payload: [] }, { topic: evolution, payload: [] }, { topic: changes, payload: [] },\n        { topic: anomalies, payload: [] }];\n",
+    "func": "// Queries of the Station Profiles page: profiles, anomalies, evolution and changes.\nvar latest = \"(SELECT MAX(trained_at) FROM station_clusters)\";\nvar profiles = \"SELECT cluster, COUNT(*) AS n, MAX(k) AS k, MAX(silhouette) AS silhouette, DATE_FORMAT(MAX(trained_at), '%d/%m/%Y %H:%i') AS trained_at, \" +\n    \"AVG(JSON_EXTRACT(features, '$.trips_per_dock_per_day')) AS turnover, \" +\n    \"AVG(JSON_EXTRACT(features, '$.net_flow')) AS net_flow, \" +\n    \"AVG(JSON_EXTRACT(features, '$.mean_duration_s')) AS duration_s, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_ebike')) AS ebike, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_casual')) AS casual, \" +\n    \"AVG(JSON_EXTRACT(features, '$.occupancy_rate')) AS occupancy, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_time_empty')) AS pct_empty, \" +\n    \"AVG(JSON_EXTRACT(features, '$.pct_time_full')) AS pct_full, \" +\n    \"GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ', ') AS stations \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"WHERE trained_at = \" + latest + \" GROUP BY cluster ORDER BY cluster;\";\nvar evolution = \"SELECT DATE_FORMAT(trained_at, '%d/%m %H:%i') AS t, MAX(k) AS k, MAX(silhouette) AS silhouette, \" +\n    \"SUM(cluster = 0) AS c0, SUM(cluster = 1) AS c1, SUM(cluster = 2) AS c2, SUM(cluster = 3) AS c3, SUM(cluster = 4) AS c4 \" +\n    \"FROM station_clusters GROUP BY trained_at ORDER BY trained_at;\";\nvar changes = \"SELECT s.name, p.cluster AS prev, c.cluster AS cur \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"JOIN station_clusters p ON p.station_id = c.station_id AND p.trained_at = \" +\n    \"(SELECT MAX(trained_at) FROM station_clusters WHERE trained_at < \" + latest + \") \" +\n    \"WHERE c.trained_at = \" + latest + \" AND c.cluster <> p.cluster ORDER BY s.name;\";\nvar anomalies = \"SELECT s.station_id, s.name, c.cluster, JSON_EXTRACT(features, '$.anomaly_score') AS score, \" +\n    \"JSON_EXTRACT(features, '$.net_flow') AS net_flow, JSON_EXTRACT(features, '$.trips_per_dock_per_day') AS turnover, \" +\n    \"JSON_EXTRACT(features, '$.pct_time_empty') AS pct_empty, JSON_EXTRACT(features, '$.pct_time_full') AS pct_full \" +\n    \"FROM station_clusters c JOIN stations s USING (station_id) \" +\n    \"WHERE c.trained_at = \" + latest + \" AND JSON_UNQUOTE(JSON_EXTRACT(features, '$.is_anomaly')) = 'true' \" +\n    \"ORDER BY score DESC;\";\nreturn [{ topic: profiles, payload: [] }, { topic: evolution, payload: [] }, { topic: changes, payload: [] },\n        { topic: anomalies, payload: [] }];\n",
     "outputs": 4,
     "timeout": 0,
     "noerr": 0,
@@ -1727,7 +1727,7 @@
     "type": "function",
     "z": "flow_clusters_id",
     "name": "Format anomalies",
-    "func": "function pt(x, d) { return Number(x).toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d }); }\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar ids = {};\nrows.forEach(function(r) { if (r.station_id) ids[r.station_id] = true; });\nglobal.set('anomalies', ids);   // station panel on Live Operations\nreturn { payload: rows.map(function(r) { return {\n    name: r.name, cluster: r.cluster, score: pt(r.score, 3),\n    net: pt(r.net_flow, 1), turnover: pt(r.turnover, 2),\n    empty: Math.round(100 * Number(r.pct_empty)), full: Math.round(100 * Number(r.pct_full)) }; }) };\n",
+    "func": "// Anomalous stations (Isolation Forest) for their table; also shared with Live Operations.\nfunction pt(x, d) { return Number(x).toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d }); }\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar ids = {};\nrows.forEach(function(r) { if (r.station_id) ids[r.station_id] = true; });\nglobal.set('anomalies', ids);   // station panel on Live Operations\nreturn { payload: rows.map(function(r) { return {\n    name: r.name, cluster: r.cluster, score: pt(r.score, 3),\n    net: pt(r.net_flow, 1), turnover: pt(r.turnover, 2),\n    empty: Math.round(100 * Number(r.pct_empty)), full: Math.round(100 * Number(r.pct_full)) }; }) };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -1810,7 +1810,7 @@
     "type": "function",
     "z": "flow_clusters_id",
     "name": "Name the profiles",
-    "func": "function pt(x, d) { return Number(x).toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d }); }\n// Same colours as the map markers (Marker style). A profile is described by the features where it\n// differs most from the network average.\nvar COLOURS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar feats = ['turnover', 'net_flow', 'duration_s', 'ebike', 'casual', 'occupancy', 'pct_empty', 'pct_full'];\nvar total = rows.reduce(function(a, r) { return a + Number(r.n); }, 0);\nvar mean = {};\nfeats.forEach(function(f) { mean[f] = rows.reduce(function(a, r) { return a + Number(r[f]) * Number(r.n); }, 0) / total; });\nfunction tags(r) {\n    var t = [];\n    var rel = function(f) { return mean[f] ? Number(r[f]) / mean[f] : 1; };\n    if (rel('turnover') > 1.3) t.push('high demand'); else if (rel('turnover') < 0.7) t.push('low use');\n    if (Number(r.net_flow) > 3) t.push('net receiver'); else if (Number(r.net_flow) < -3) t.push('net sender');\n    if (rel('pct_empty') > 1.5 && Number(r.pct_empty) > 0.1) t.push('often empty');\n    if (rel('pct_full') > 1.5 && Number(r.pct_full) > 0.03) t.push('often full');\n    if (rel('casual') > 1.25) t.push('leisure / casual');\n    if (rel('ebike') > 1.25) t.push('e-bike heavy');\n    if (rel('duration_s') > 1.25) t.push('long trips');\n    return t.length ? t.join(', ') : 'average';\n}\nvar r0 = rows[0];\nvar out = { payload: {\n    trainedAt: r0.trained_at, k: r0.k,\n    silhouette: pt(r0.silhouette, 3),\n    profiles: rows.map(function(r) { return {\n        cluster: r.cluster, colour: COLOURS[r.cluster % COLOURS.length], n: r.n, tags: tags(r),\n        turnover: pt(r.turnover, 2), net: pt(r.net_flow, 1),\n        duration: pt(Number(r.duration_s) / 60, 1), casual: Math.round(100 * r.casual),\n        ebike: Math.round(100 * r.ebike), occ: Math.round(100 * r.occupancy),\n        empty: Math.round(100 * r.pct_empty), full: Math.round(100 * r.pct_full),\n        stations: Number(r.n) <= 6 ? r.stations : ''\n    }; })\n} };\n// Names and colours of the profiles, for the map legend and the station panel on Live Operations\nvar info = {};\nout.payload.profiles.forEach(function(p) { info[p.cluster] = { tags: p.tags, colour: p.colour, n: p.n }; });\nglobal.set('profileInfo', info);\nreturn out;\n",
+    "func": "// Names and describes each profile for the profile table.\nfunction pt(x, d) { return Number(x).toLocaleString('pt-PT', { minimumFractionDigits: d, maximumFractionDigits: d }); }\n// Same colours as the map markers (Marker style). A profile is described by the features where it\n// differs most from the network average.\nvar COLOURS = ['#1f77b4', '#2ca02c', '#ff7f0e', '#d62728', '#9467bd'];\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar feats = ['turnover', 'net_flow', 'duration_s', 'ebike', 'casual', 'occupancy', 'pct_empty', 'pct_full'];\nvar total = rows.reduce(function(a, r) { return a + Number(r.n); }, 0);\nvar mean = {};\nfeats.forEach(function(f) { mean[f] = rows.reduce(function(a, r) { return a + Number(r[f]) * Number(r.n); }, 0) / total; });\nfunction tags(r) {\n    var t = [];\n    var rel = function(f) { return mean[f] ? Number(r[f]) / mean[f] : 1; };\n    if (rel('turnover') > 1.3) t.push('high demand'); else if (rel('turnover') < 0.7) t.push('low use');\n    if (Number(r.net_flow) > 3) t.push('net receiver'); else if (Number(r.net_flow) < -3) t.push('net sender');\n    if (rel('pct_empty') > 1.5 && Number(r.pct_empty) > 0.1) t.push('often empty');\n    if (rel('pct_full') > 1.5 && Number(r.pct_full) > 0.03) t.push('often full');\n    if (rel('casual') > 1.25) t.push('leisure / casual');\n    if (rel('ebike') > 1.25) t.push('e-bike heavy');\n    if (rel('duration_s') > 1.25) t.push('long trips');\n    return t.length ? t.join(', ') : 'average';\n}\nvar r0 = rows[0];\nvar out = { payload: {\n    trainedAt: r0.trained_at, k: r0.k,\n    silhouette: pt(r0.silhouette, 3),\n    profiles: rows.map(function(r) { return {\n        cluster: r.cluster, colour: COLOURS[r.cluster % COLOURS.length], n: r.n, tags: tags(r),\n        turnover: pt(r.turnover, 2), net: pt(r.net_flow, 1),\n        duration: pt(Number(r.duration_s) / 60, 1), casual: Math.round(100 * r.casual),\n        ebike: Math.round(100 * r.ebike), occ: Math.round(100 * r.occupancy),\n        empty: Math.round(100 * r.pct_empty), full: Math.round(100 * r.pct_full),\n        stations: Number(r.n) <= 6 ? r.stations : ''\n    }; })\n} };\n// Names and colours of the profiles, for the map legend and the station panel on Live Operations\nvar info = {};\nout.payload.profiles.forEach(function(p) { info[p.cluster] = { tags: p.tags, colour: p.colour, n: p.n }; });\nglobal.set('profileInfo', info);\nreturn out;\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -1852,7 +1852,7 @@
     "type": "function",
     "z": "flow_clusters_id",
     "name": "Format evolution",
-    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar maxK = rows.reduce(function(a, r) { return Math.max(a, Number(r.k)); }, 0);\nvar series = [], data = [];\nfor (var c = 0; c < maxK; c++) {\n    series.push('Profile ' + c);\n    data.push(rows.map(function(r) { return Number(r['c' + c]); }));\n}\nvar labels = rows.map(function(r) { return r.t + ' (k=' + r.k + ')'; });\nreturn [\n    { payload: [{ series: series, data: data, labels: labels }] },\n    { payload: [{ series: ['Silhouette'], data: [rows.map(function(r) { return Number(Number(r.silhouette).toFixed(3)); })], labels: labels }] }\n];\n",
+    "func": "// Charts of stations per profile and silhouette per training.\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length) return null;\nvar maxK = rows.reduce(function(a, r) { return Math.max(a, Number(r.k)); }, 0);\nvar series = [], data = [];\nfor (var c = 0; c < maxK; c++) {\n    series.push('Profile ' + c);\n    data.push(rows.map(function(r) { return Number(r['c' + c]); }));\n}\nvar labels = rows.map(function(r) { return r.t + ' (k=' + r.k + ')'; });\nreturn [\n    { payload: [{ series: series, data: data, labels: labels }] },\n    { payload: [{ series: ['Silhouette'], data: [rows.map(function(r) { return Number(Number(r.silhouette).toFixed(3)); })], labels: labels }] }\n];\n",
     "outputs": 2,
     "timeout": 0,
     "noerr": 0,
@@ -1951,7 +1951,7 @@
     "type": "function",
     "z": "flow_clusters_id",
     "name": "Format changes",
-    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nreturn { payload: rows };\n",
+    "func": "// Stations that changed profile in the latest training, for their table.\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nreturn { payload: rows };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -2001,7 +2001,7 @@
     "type": "tab",
     "label": "System Health",
     "disabled": false,
-    "info": "System Health page and the status bar at the top of every page.\n\n*System state* collects the broker connection (status node on Live Operations), the live summary, the alarm counts and a MySQL check every 10 s, and sends one message to the four status bars and the Services table. The other widgets query MySQL every 30 s."
+    "info": "**FIFTH SERVICE - Dashboard (Node-RED)**\n\nSystem Health page and the status bar at the top of every page.\n\n*System state* collects the broker connection (status node on Live Operations), the live summary, the alarm counts and a MySQL check every 10 s, and sends one message to the four status bars and the Services table. The other widgets query MySQL every 30 s."
   },
   {
     "id": "tpl_global_css",
@@ -2270,7 +2270,7 @@
     "type": "function",
     "z": "flow_system_id",
     "name": "SQL: health + latest training",
-    "func": "msg.topic = \"SELECT DATE_FORMAT(MAX(trained_at), '%Y-%m-%d %H:%i') AS trained_at, \" +\n    \"COUNT(DISTINCT trained_at) AS trainings, \" +\n    \"(SELECT MAX(k) FROM station_clusters WHERE trained_at = (SELECT MAX(trained_at) FROM station_clusters)) AS k, \" +\n    \"(SELECT MAX(silhouette) FROM station_clusters WHERE trained_at = (SELECT MAX(trained_at) FROM station_clusters)) AS silhouette \" +\n    \"FROM station_clusters;\";\nmsg.payload = {};\nmsg.t0 = Date.now();\nreturn msg;\n",
+    "func": "// Database health check, which also reads the latest ML training.\nmsg.topic = \"SELECT DATE_FORMAT(MAX(trained_at), '%Y-%m-%d %H:%i') AS trained_at, \" +\n    \"COUNT(DISTINCT trained_at) AS trainings, \" +\n    \"(SELECT MAX(k) FROM station_clusters WHERE trained_at = (SELECT MAX(trained_at) FROM station_clusters)) AS k, \" +\n    \"(SELECT MAX(silhouette) FROM station_clusters WHERE trained_at = (SELECT MAX(trained_at) FROM station_clusters)) AS silhouette \" +\n    \"FROM station_clusters;\";\nmsg.payload = {};\nmsg.t0 = Date.now();\nreturn msg;\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -2304,7 +2304,7 @@
     "type": "function",
     "z": "flow_system_id",
     "name": "DB OK",
-    "func": "var r = (Array.isArray(msg.payload) && msg.payload[0]) || {};\nreturn { topic: 'db', payload: { ok: true, latencyMs: Date.now() - (msg.t0 || Date.now()), checkedAt: Date.now(),\n    ml: { trainedAt: r.trained_at, trainings: Number(r.trainings || 0), k: r.k,\n          silhouette: r.silhouette == null ? null : Number(r.silhouette) } } };\n",
+    "func": "// Database answered: query time and latest training, for the status bar.\nvar r = (Array.isArray(msg.payload) && msg.payload[0]) || {};\nreturn { topic: 'db', payload: { ok: true, latencyMs: Date.now() - (msg.t0 || Date.now()), checkedAt: Date.now(),\n    ml: { trainedAt: r.trained_at, trainings: Number(r.trainings || 0), k: r.k,\n          silhouette: r.silhouette == null ? null : Number(r.silhouette) } } };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -2341,7 +2341,7 @@
     "type": "function",
     "z": "flow_system_id",
     "name": "DB error",
-    "func": "var e = msg.error || {};\nreturn { topic: 'db', payload: { ok: false, error: String(e.message || e || 'query failed'), checkedAt: Date.now() } };\n",
+    "func": "// Database error, for the status bar and System Health.\nvar e = msg.error || {};\nreturn { topic: 'db', payload: { ok: false, error: String(e.message || e || 'query failed'), checkedAt: Date.now() } };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -2575,7 +2575,7 @@
     "type": "function",
     "z": "flow_system_id",
     "name": "Format stored data",
-    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar t = { status: {}, trips: {}, rejected: {} }, loaded = [], open = 0;\nrows.forEach(function(r) {\n    if (r.kind === 'loaded') loaded.push({ dataset: r.k2, messages: Number(r.n), at: r.at });\n    else if (r.kind === 'open') open = Number(r.n);\n    else if (t[r.kind]) t[r.kind][r.k2 || 'none'] = Number(r.n);\n});\nfunction row(label, o, hint) {\n    var s1 = o.stage1 || 0, s2 = o.mqtt || 0;\n    return { label: label, s1: s1, s2: s2, total: s1 + s2, hint: hint };\n}\nreturn { payload: {\n    rows: [\n        row('Station status rows', t.status, 'One row per station_status message (sent when the state changes)'),\n        row('Trips completed', t.trips, 'Trips whose trip_ended message was received'),\n        row('Rejected messages', t.rejected, 'Messages that could not be stored in their table')\n    ],\n    noEnd: t.trips.none || 0, open: open, loaded: loaded\n} };\n",
+    "func": "// Stored rows per stage and the loaded dataset files (Stored data per stage).\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar t = { status: {}, trips: {}, rejected: {} }, loaded = [], open = 0;\nrows.forEach(function(r) {\n    if (r.kind === 'loaded') loaded.push({ dataset: r.k2, messages: Number(r.n), at: r.at });\n    else if (r.kind === 'open') open = Number(r.n);\n    else if (t[r.kind]) t[r.kind][r.k2 || 'none'] = Number(r.n);\n});\nfunction row(label, o, hint) {\n    var s1 = o.stage1 || 0, s2 = o.mqtt || 0;\n    return { label: label, s1: s1, s2: s2, total: s1 + s2, hint: hint };\n}\nreturn { payload: {\n    rows: [\n        row('Station status rows', t.status, 'One row per station_status message (sent when the state changes)'),\n        row('Trips completed', t.trips, 'Trips whose trip_ended message was received'),\n        row('Rejected messages', t.rejected, 'Messages that could not be stored in their table')\n    ],\n    noEnd: t.trips.none || 0, open: open, loaded: loaded\n} };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -2616,7 +2616,7 @@
     "type": "function",
     "z": "flow_system_id",
     "name": "Format quality flags",
-    "func": "var rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar groups = {}, order = [];\nrows.forEach(function(r) {\n    if (!groups[r.origin]) { groups[r.origin] = []; order.push(r.origin); }\n    groups[r.origin].push({ flag: r.flag, n: Number(r.n) });\n});\nreturn { payload: order.map(function(o) {\n    var list = groups[o];\n    var total = list.reduce(function(a, x) { return a + x.n; }, 0);\n    list.forEach(function(x) { x.pct = total ? Math.round(1000 * x.n / total) / 10 : 0; });\n    return { origin: o, total: total, flags: list };\n}) };\n",
+    "func": "// Quality flags grouped by origin, with their share (Data quality flags).\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar groups = {}, order = [];\nrows.forEach(function(r) {\n    if (!groups[r.origin]) { groups[r.origin] = []; order.push(r.origin); }\n    groups[r.origin].push({ flag: r.flag, n: Number(r.n) });\n});\nreturn { payload: order.map(function(o) {\n    var list = groups[o];\n    var total = list.reduce(function(a, x) { return a + x.n; }, 0);\n    list.forEach(function(x) { x.pct = total ? Math.round(1000 * x.n / total) / 10 : 0; });\n    return { origin: o, total: total, flags: list };\n}) };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -2657,7 +2657,7 @@
     "type": "function",
     "z": "flow_system_id",
     "name": "Format rejected",
-    "func": "return { payload: (Array.isArray(msg.payload) ? msg.payload : []).map(function(r) {\n    return { reason: r.reason, n: Number(r.n), last: r.last_received, example: r.example ? String(r.example) : '' };\n}) };\n",
+    "func": "// Rejected messages by reason (dead-letter table).\nreturn { payload: (Array.isArray(msg.payload) ? msg.payload : []).map(function(r) {\n    return { reason: r.reason, n: Number(r.n), last: r.last_received, example: r.example ? String(r.example) : '' };\n}) };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -2698,7 +2698,7 @@
     "type": "function",
     "z": "flow_system_id",
     "name": "Format issues",
-    "func": "return { payload: (Array.isArray(msg.payload) ? msg.payload : []).map(function(r) {\n    return { id: r.station_id, name: r.name, origin: r.origin, issue: r.issue, n: Number(r.occurrences), last: r.last_seen };\n}) };\n",
+    "func": "// Stations with data issues, for their table.\nreturn { payload: (Array.isArray(msg.payload) ? msg.payload : []).map(function(r) {\n    return { id: r.station_id, name: r.name, origin: r.origin, issue: r.issue, n: Number(r.occurrences), last: r.last_seen };\n}) };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -2739,7 +2739,7 @@
     "type": "function",
     "z": "flow_system_id",
     "name": "Format last report",
-    "func": "function dur(m) {\n    if (m == null) return 'never reported';\n    m = Number(m);\n    return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + ('0' + (m % 60)).slice(-2) + ' min';\n}\nreturn { payload: (Array.isArray(msg.payload) ? msg.payload : []).map(function(r) {\n    return { id: r.station_id, name: r.name, msgs: Number(r.msgs), last: r.last_ts, silentMin: r.silent_min == null ? null : Number(r.silent_min),\n             silent: dur(r.silent_min) };\n}) };\n",
+    "func": "// Least recently reporting stations, with how long each has been silent.\nfunction dur(m) {\n    if (m == null) return 'never reported';\n    m = Number(m);\n    return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + ('0' + (m % 60)).slice(-2) + ' min';\n}\nreturn { payload: (Array.isArray(msg.payload) ? msg.payload : []).map(function(r) {\n    return { id: r.station_id, name: r.name, msgs: Number(r.msgs), last: r.last_ts, silentMin: r.silent_min == null ? null : Number(r.silent_min),\n             silent: dur(r.silent_min) };\n}) };\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,

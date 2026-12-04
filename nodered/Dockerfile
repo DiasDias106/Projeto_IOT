@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FIFTH SERVICE - Dashboard (Node-RED)
+# Dockerfile: Node-RED image with the dashboard, MySQL and map nodes.
+# ==================================================================================================
 FROM nodered/node-red:4.0.9
 
 # Extra nodes: dashboard, MySQL and map (design-plan.md, section 1).

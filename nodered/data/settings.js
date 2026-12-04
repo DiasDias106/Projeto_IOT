@@ -1,3 +1,7 @@
+// =================================================================================================
+// FIFTH SERVICE - Dashboard (Node-RED)
+// settings.js: HTTPS, editor login and dashboard path. The flows (pages, queries) are in flows.json.
+// =================================================================================================
 // Node-RED: HTTPS on port NODERED_PORT (.env) and editor login (design-plan.md, section 1).
 // Sensitive values come from .env through docker-compose.yml.
 const fs = require("fs");
@@ -34,12 +38,14 @@ module.exports = {
     // Encrypts flows_cred.json on deploy (not committed)
     credentialSecret: process.env.NODERED_CREDENTIAL_SECRET,
 
+    // HTTPS only, with the certificate of the nodered service (signed by the group CA)
     https: {
         key: fs.readFileSync("/certs/server.key"),
         cert: fs.readFileSync("/certs/server.crt"),
     },
     requireHttps: true,
 
+    // Login of the flow editor (the password is a bcrypt hash in .env)
     adminAuth: {
         type: "credentials",
         users: [{
