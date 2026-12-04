@@ -124,7 +124,7 @@ profiles (`ml/tools/k_choice.py`, same features, scaling and seed as the service
   smallest k that isolates both the often-empty and the often-full stations. We keep k = 3.
 
 ```bash
-docker compose run --rm --no-deps -v "$PWD/ml/tools:/srv/tools:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" \
+MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -v "$PWD/ml/tools:/srv/tools:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" \
   ml python tools/k_choice.py
 ```
 
@@ -133,10 +133,10 @@ docker compose run --rm --no-deps -v "$PWD/ml/tools:/srv/tools:ro" -v "$PWD/data
 11 tests on the dataset files, no database needed. They check the tables, features, profile sizes,
 silhouette and trip profiles of stage 1 against reference values, that the saved models give the same
 labels, and that a 7-day window in stage 2 still has every usage profile. Run them in the `ml` image
-(no local Python needed):
+(no local Python needed; `MSYS_NO_PATHCONV=1` keeps Git Bash on Windows from rewriting the `-v` paths):
 
 ```bash
-docker compose run --rm --no-deps -v "$PWD/ml/tests:/srv/tests:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" \
+MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -v "$PWD/ml/tests:/srv/tests:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" \
   ml sh -c "pip install -q --root-user-action=ignore pytest && python -m pytest -q -p no:cacheprovider tests"
 ```
 

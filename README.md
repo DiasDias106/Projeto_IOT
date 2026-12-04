@@ -97,10 +97,11 @@ Expected: `57 passed`.
 ### ML tests (Docker needed; services not needed)
 
 11 tests: the tables, profiles and silhouette of stage 1 match the reference values, and the
-saved models give the same results. They run inside the `ml` image:
+saved models give the same results. They run inside the `ml` image (`MSYS_NO_PATHCONV=1` keeps Git Bash
+on Windows from rewriting the `-v` paths; it does nothing on Linux and macOS):
 
 ```bash
-docker compose run --rm --no-deps -v "$PWD/ml/tests:/srv/tests:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" ml sh -c "pip install -q --root-user-action=ignore pytest && python -m pytest -q -p no:cacheprovider tests"
+MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -v "$PWD/ml/tests:/srv/tests:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" ml sh -c "pip install -q --root-user-action=ignore pytest && python -m pytest -q -p no:cacheprovider tests"
 ```
 
 Expected: `11 passed`.
