@@ -64,7 +64,7 @@ script fills in the user names and the prefix from `.env`.
 
 Schema: [db/init/01_schema.sql](db/init/01_schema.sql). Users: [db/init/02_users.sh](db/init/02_users.sh). All
 users must use TLS. The `processor` user writes the data, `ml` reads everything and writes only the profiles
-(`station_clusters`, `trip_profiles`), and `nodered` only reads.
+(`station_clusters`, `trip_profiles`) and the choice of k (`k_choice`), and `nodered` only reads.
 
 | Table / view | Content |
 |---|---|
@@ -73,6 +73,7 @@ users must use TLS. The `processor` user writes the data, `ml` reads everything 
 | `trips` | created at `trip_started`, completed at `trip_ended`, with distance, kWh, cost and `quality_flag` |
 | `station_clusters` | one set of rows per profile update, key `(station_id, trained_at)`: usage, operation and rhythm profile, features, anomaly score |
 | `trip_profiles` | profile of each completed trip |
+| `k_choice` | measures of every k tested for each ML model at each training, and the k chosen |
 | `rejected_messages` | messages that cannot be stored, with the raw payload and the reason |
 | `ingest_log` | dataset files loaded to the end |
 | `v_data_quality` | issues per station: shows which sensors send bad data |

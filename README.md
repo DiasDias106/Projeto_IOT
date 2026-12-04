@@ -96,8 +96,9 @@ Expected: `57 passed`.
 
 ### ML tests (Docker needed; services not needed)
 
-11 tests: the ML service gives the same tables, profiles and silhouette as the course notebooks, and the
-saved models give the same results. They run inside the `ml` image:
+22 tests: the tables and features of stage 1, the choice of k (on stage 1 and on synthetic data), the
+profiles and their names, and that the saved models give the same results. They take about a minute and
+run inside the `ml` image:
 
 ```bash
 docker compose run --rm --no-deps -v "$PWD/ml/tests:/srv/tests:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" ml sh -c "pip install -q --root-user-action=ignore pytest && python -m pytest -q -p no:cacheprovider tests"
