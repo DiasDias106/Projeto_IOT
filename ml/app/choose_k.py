@@ -44,16 +44,12 @@ from sklearn.metrics import adjusted_rand_score, silhouette_score
 log = logging.getLogger(__name__)
 
 
-def _setting(name: str, default: str) -> str:
-    """A setting of .env (passed by docker-compose.yml); the default when it is not set."""
-    return os.environ.get(name) or default
-
-
+# Settings of .env (passed by docker-compose.yml)
 K_MIN = 2
-K_MAX = int(_setting("ML_K_MAX", "10"))
-MIN_CLUSTER_SHARE = float(_setting("ML_MIN_CLUSTER_SHARE", "0.05"))
-MIN_STABILITY = float(_setting("ML_MIN_STABILITY", "0.5"))
-CLEAR_SILHOUETTE = float(_setting("ML_CLEAR_SILHOUETTE", "0.5"))
+K_MAX = int(os.environ["ML_K_MAX"])
+MIN_CLUSTER_SHARE = float(os.environ["ML_MIN_CLUSTER_SHARE"])
+MIN_STABILITY = float(os.environ["ML_MIN_STABILITY"])
+CLEAR_SILHOUETTE = float(os.environ["ML_CLEAR_SILHOUETTE"])
 SEED = 42
 
 Factory = Callable[[int, int], object]   # (k, seed) -> model not fitted yet

@@ -98,11 +98,10 @@ services:
       TLS_CERT: /certs/server.crt
       TLS_KEY: /certs/server.key
       MODEL_DIR: /srv/models
-      # Choice of k (defaults for an older .env without these settings)
-      ML_K_MAX: ${ML_K_MAX:-10}
-      ML_MIN_CLUSTER_SHARE: ${ML_MIN_CLUSTER_SHARE:-0.05}
-      ML_MIN_STABILITY: ${ML_MIN_STABILITY:-0.5}
-      ML_CLEAR_SILHOUETTE: ${ML_CLEAR_SILHOUETTE:-0.5}
+      ML_K_MAX: ${ML_K_MAX}
+      ML_MIN_CLUSTER_SHARE: ${ML_MIN_CLUSTER_SHARE}
+      ML_MIN_STABILITY: ${ML_MIN_STABILITY}
+      ML_CLEAR_SILHOUETTE: ${ML_CLEAR_SILHOUETTE}
     volumes:
       - ./certs/ca.crt:/certs/ca.crt:ro
       - ./certs/ml.crt:/certs/server.crt:ro
