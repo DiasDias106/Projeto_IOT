@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SETUP AND TOOLS (run on the host, outside Docker)
+# infra_tests.py: tests of the MQTT broker (FIRST SERVICE): TLS, login, ACL and delivery.
+# ==================================================================================================
 """Infrastructure tests (MQTT broker with TLS and ACL), run on the host with the stack up.
 
     python scripts/infra_tests.py security          # TLS, authentication and ACL
@@ -33,11 +37,13 @@ PREFIX = os.environ["TOPIC_PREFIX"]
 
 
 def creds(who: str) -> tuple[str, str]:
+    """MQTT user and password of one client (CLIENT1, PROCESSOR, NODERED) from .env."""
     return os.environ[f"MQTT_{who}_USER"], os.environ[f"MQTT_{who}_PASSWORD"]
 
 
 def client(user: str | None, password: str | None, tls: bool = True,
            ca: str | None = CA) -> tuple[mqtt.Client, dict]:
+    """Test MQTT client (not connected yet) and the state its callbacks fill in."""
     state = {"rc": None, "msgs": [], "connected": threading.Event()}
     c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"test-{uuid.uuid4().hex[:8]}")
     if user:
@@ -46,6 +52,7 @@ def client(user: str | None, password: str | None, tls: bool = True,
         c.tls_set_context(ssl.create_default_context(cafile=ca))   # ca=None: system CAs
 
     def on_connect(cl, u, f, rc, p):
+        """Keeps the broker's answer and wakes up the waiting test."""
         state["rc"] = rc
         state["connected"].set()
 
@@ -72,6 +79,7 @@ def try_connect(user, password, tls=True, ca=CA, timeout=5.0) -> str:
 
 def plain_tcp_probe() -> str:
     """Sends a plaintext MQTT CONNECT to the TLS port and checks what happens."""
+    # Raw MQTT 3.1.1 CONNECT packet (clean session, keepalive 60 s, client id "test")
     connect_pkt = bytes([0x10, 0x10, 0x00, 0x04]) + b"MQTT" + bytes([0x04, 0x02, 0x00, 0x3C, 0x00, 0x04]) + b"test"
     with socket.create_connection((HOST, PORT), timeout=5) as s:
         s.sendall(connect_pkt)
@@ -91,14 +99,14 @@ def acl_check(pub_who: str, topic: str, sub_who: str, sub_topic: str) -> bool:
     sub.loop_start()
     sst["connected"].wait(5)
     sub.subscribe(sub_topic, qos=1)
-    time.sleep(0.5)
+    time.sleep(0.5)   # give the broker time to register the subscription
     pub, pst = client(*creds(pub_who))
     pub.connect(HOST, PORT)
     pub.loop_start()
     pst["connected"].wait(5)
     marker = f"acl-test-{uuid.uuid4().hex}"
     pub.publish(topic, marker, qos=1).wait_for_publish(5)
-    time.sleep(1.0)
+    time.sleep(1.0)   # wait for the delivery (if the ACL allows it)
     for c in (pub, sub):
         c.disconnect()
         c.loop_stop()
@@ -106,9 +114,11 @@ def acl_check(pub_who: str, topic: str, sub_who: str, sub_topic: str) -> bool:
 
 
 def run_security() -> int:
+    """TLS, authentication and ACL tests; returns 0 if all pass."""
     results = []
 
     def check(name: str, ok: bool, detail: str = "") -> None:
+        """Records and prints one result."""
         results.append(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {name}{(' -> ' + detail) if detail else ''}")
 
@@ -149,10 +159,12 @@ def run_listen(expect: int | None, idle_s: float) -> int:
     state = {"total": 0, "last": time.monotonic(), "first": None}
 
     def on_connect(cl, u, f, rc, p):
+        """Subscribes again after each (re)connection."""
         print(f"connected ({rc}, session resumed={f.session_present})", flush=True)
         cl.subscribe([(f"{PREFIX}/status/+", 1), (f"{PREFIX}/trips/+", 1)])
 
     def on_message(cl, u, m):
+        """Counts the message by its seq (a seq seen twice is a duplicate)."""
         seq = json.loads(m.payload)["seq"]
         seqs[seq] = seqs.get(seq, 0) + 1
         state["total"] += 1
@@ -181,6 +193,7 @@ def run_listen(expect: int | None, idle_s: float) -> int:
         pass
     c.disconnect()
     c.loop_stop()
+    # Summary: duplicates (QoS 1 may deliver twice) and seq numbers missing in the range
     dup = sum(n - 1 for n in seqs.values())
     span = (state["last"] - state["first"]) if state["first"] else 0
     print(f"received={state['total']} unique seq={len(seqs)} duplicates={dup} "
@@ -197,6 +210,7 @@ def run_listen(expect: int | None, idle_s: float) -> int:
 
 
 def main() -> int:
+    """Runs the chosen test (security or listen)."""
     ap = argparse.ArgumentParser()
     sp = ap.add_subparsers(dest="cmd", required=True)
     sp.add_parser("security")

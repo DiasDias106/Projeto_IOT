@@ -10,11 +10,16 @@
 # Supported: Fedora, Debian/Ubuntu, Arch, macOS (Homebrew). On Windows, use Git Bash with
 # Docker Desktop and Python already installed: the script checks them and does the rest.
 # Safe to run again: it only adds what is missing.
+# ==================================================================================================
+# SETUP AND TOOLS (run on the host, outside Docker)
+# setup.sh: one-time setup (packages, Docker, Python venv, TLS certificates, .env).
+# ==================================================================================================
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# Options
 INSTALL=1 START=0 RESET=0
 for arg in "$@"; do
   case "$arg" in
@@ -26,14 +31,17 @@ for arg in "$@"; do
   esac
 done
 
+# Output helpers, and 'have <command>' to check that a command exists
 say()  { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[33m[!] %s\033[0m\n' "$*"; }
 die()  { printf '\033[31m[x] %s\033[0m\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# sudo only when not root (and only if sudo exists)
 SUDO=""
 if [ "$(id -u 2>/dev/null || echo 0)" != "0" ] && have sudo; then SUDO="sudo"; fi
 
+# Which OS, and which Linux distribution (from /etc/os-release)
 OS="$(uname -s)"
 DISTRO="" DISTRO_LIKE=""
 if [ -r /etc/os-release ]; then
@@ -44,6 +52,7 @@ fi
 
 # ---------- 1. System packages ----------
 
+# Fedora/RHEL: dnf; Docker from Docker's official repository
 install_fedora() {
   $SUDO dnf install -y git openssl python3 dnf-plugins-core
   if ! docker compose version >/dev/null 2>&1; then
@@ -60,6 +69,7 @@ install_fedora() {
   fi
 }
 
+# Debian/Ubuntu: apt; Docker from Docker's official repository (signing key in /etc/apt/keyrings)
 install_debian() {
   $SUDO apt-get update
   $SUDO apt-get install -y ca-certificates curl git openssl python3 python3-venv python3-pip
@@ -75,10 +85,12 @@ install_debian() {
   fi
 }
 
+# Arch: everything from the official repositories
 install_arch() {
   $SUDO pacman -Sy --needed --noconfirm git openssl python docker docker-compose docker-buildx
 }
 
+# macOS: Homebrew and Docker Desktop
 install_macos() {
   have brew || die "Install Homebrew first: https://brew.sh"
   brew install git openssl python
@@ -142,6 +154,7 @@ fi
 # ---------- 3. Python venv for client1 and the tools on the host ----------
 
 say "Python virtual environment (.venv)"
+# First Python 3.10+ found
 PY=""
 for candidate in python3.12 python3.13 python3 python; do
   if have "$candidate" && "$candidate" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then

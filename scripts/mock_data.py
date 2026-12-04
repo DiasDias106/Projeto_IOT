@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SETUP AND TOOLS (run on the host, outside Docker)
+# mock_data.py: test data for the Dashboard (FIFTH SERVICE) without the Processor.
+# ==================================================================================================
 """Dashboard development helper: injects test data without the processor.
 
 Usage:
@@ -35,6 +39,7 @@ from app.contracts import OUTLIER_LONG_S, OUTLIER_SHORT_S  # noqa: E402
 
 
 def run_sql(sql: str) -> str:
+    """Runs SQL as root inside the db container and returns its output."""
     db_pass = os.environ["DB_ROOT_PASSWORD"]
     cmd = [
         "docker", "compose", "exec", "-T", "db",
@@ -46,6 +51,7 @@ def run_sql(sql: str) -> str:
 
 
 def load_stage1_sample(limit: int) -> int:
+    """Inserts the first `limit` stage 1 trips into the trips table; returns how many."""
     jsonl_path = ROOT / "dataset-IdC-2627" / "stage1_offline.jsonl"
     if not jsonl_path.exists():
         print(f"File not found: {jsonl_path}")
@@ -81,6 +87,7 @@ def load_stage1_sample(limit: int) -> int:
             end_lat = rec.get("end_lat")
             end_lng = rec.get("end_lng")
 
+            # Derived fields, with the Processor's own formulas
             dist_km = 0.0
             if None not in (start_lat, start_lng, end_lat, end_lng):
                 dist_km = round(calc.haversine_km(float(start_lat), float(start_lng), float(end_lat), float(end_lng)), 3)
@@ -96,6 +103,7 @@ def load_stage1_sample(limit: int) -> int:
             elif duration_s > OUTLIER_LONG_S:
                 flag = "OUTLIER_LONG"
 
+            # One row of the INSERT
             v = (
                 f"('{ride_id}', '{rideable_type}', '{member_casual}', '{started_at}', '{ended_at}', "
                 f"{duration_s}, '{start_id}', '{start_name}', '{end_id}', '{end_name}', "
@@ -106,6 +114,7 @@ def load_stage1_sample(limit: int) -> int:
             values.append(v)
             inserted += 1
 
+            # Insert in batches of 100 rows
             if len(values) >= 100:
                 sql = (
                     "INSERT INTO trips (trip_id, rideable_type, member_casual, started_at, ended_at, "
@@ -120,6 +129,7 @@ def load_stage1_sample(limit: int) -> int:
             if inserted >= limit:
                 break
 
+    # The last, partial batch
     if values:
         sql = (
             "INSERT INTO trips (trip_id, rideable_type, member_casual, started_at, ended_at, "
@@ -137,6 +147,7 @@ def load_stage1_sample(limit: int) -> int:
 
 
 def run_live_simulation(count: int, interval: float) -> None:
+    """Publishes `count` random live summaries, one every `interval` seconds."""
     ca_cert = str(ROOT / "certs" / "ca.crt")
     host = os.environ["CLIENT1_MQTT_HOST"]
     port = int(os.environ["MQTT_PORT"])
@@ -157,6 +168,7 @@ def run_live_simulation(count: int, interval: float) -> None:
 
     try:
         for i in range(count):
+            # Random values in plausible ranges; the stage 2 totals only grow
             active = random.randint(15, 55)
             bikes = random.randint(300, 420)
             ebikes = random.randint(90, 160)
@@ -183,11 +195,13 @@ def run_live_simulation(count: int, interval: float) -> None:
 
 
 def clean_trips() -> None:
+    """Empties the trips table."""
     run_sql("TRUNCATE TABLE trips;")
     print("trips table emptied (0 rows).")
 
 
 def main() -> int:
+    """Runs the chosen command (stage1, live or clean)."""
     parser = argparse.ArgumentParser(description="Mock data injector for the Citi Bike IdC project")
     sub = parser.add_subparsers(dest="cmd", required=True)
 

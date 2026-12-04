@@ -6,11 +6,16 @@
 #         bash scripts/run.sh status     print the state of the services and the URLs
 #         bash scripts/run.sh stop       stop the services (the data is kept)
 #         bash scripts/run.sh logs [service]   follow the logs (Ctrl+C to leave)
+# ==================================================================================================
+# SETUP AND TOOLS (run on the host, outside Docker)
+# run.sh: starts, restarts and stops the five services, and prints the addresses to open.
+# ==================================================================================================
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+# Output helpers: bold step title; red error, then exit
 say()  { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die()  { printf '\033[31m[x] %s\033[0m\n' "$*" >&2; exit 1; }
 
@@ -20,6 +25,7 @@ missing=""
 while IFS= read -r key; do grep -q "^$key=" .env || missing="$missing $key"; done \
   < <(sed -n 's/^\([A-Z0-9_]*\)=.*/\1/p' .env.example)
 [ -z "$missing" ] || die ".env lacks:$missing. Run: bash scripts/setup.sh --no-install"
+# Value of one key in .env
 env_value() { sed -n "s/^$1=//p" .env | head -n 1; }
 MQTT_PORT="$(env_value MQTT_PORT)"
 NODERED_PORT="$(env_value NODERED_PORT)"
@@ -31,6 +37,7 @@ if ! docker info >/dev/null 2>&1; then
 fi
 compose() { $DOCKER compose "$@"; }
 
+# True if something listens on 127.0.0.1:<port>; check_ports fails if it is not our own container
 port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 check_ports() {
   local running port svc
@@ -63,6 +70,7 @@ wait_ready() {
   done
 }
 
+# Addresses of the Dashboard, the editor and the broker, and how to run Client 1
 print_urls() {
   local venv=". .venv/bin/activate"
   [ -d .venv/Scripts ] && venv=". .venv/Scripts/activate"
@@ -79,6 +87,7 @@ print_urls() {
 EOF
 }
 
+# Command (default: start)
 cmd="${1:-start}"
 case "$cmd" in
   start)

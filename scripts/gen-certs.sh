@@ -2,11 +2,15 @@
 # Creates the group CA and the server certificates (broker, MySQL, ML, Node-RED) in certs/.
 # Usage: bash scripts/gen-certs.sh   (Git Bash on Windows, Linux or macOS)
 # An existing CA is reused. To start over, delete certs/*.key and certs/*.crt.
+# ==================================================================================================
+# SETUP AND TOOLS (run on the host, outside Docker)
+# gen-certs.sh: group CA and the TLS certificates of the broker, MySQL, ML and Node-RED.
+# ==================================================================================================
 set -euo pipefail
 export MSYS_NO_PATHCONV=1   # Git Bash: do not turn "/CN=..." into a Windows path
 
 cd "$(dirname "$0")/../certs"
-DAYS=825
+DAYS=825   # validity of the service certificates (the CA lasts 10 years)
 
 if [ ! -f ca.key ]; then
   openssl genrsa -out ca.key 4096
@@ -16,6 +20,7 @@ if [ ! -f ca.key ]; then
   echo "CA created"
 fi
 
+# issue <name> <subjectAltNames>: key and certificate for one service, signed by the CA
 issue() {
   local name=$1 sans=$2
   openssl genrsa -out "$name.key" 2048
@@ -27,6 +32,7 @@ issue() {
   echo "certificate $name issued ($sans)"
 }
 
+# One certificate per TLS service; the DNS names are the Docker service names
 issue mosquitto "DNS:mosquitto,DNS:localhost,IP:127.0.0.1"
 issue db        "DNS:db"
 issue ml        "DNS:ml"

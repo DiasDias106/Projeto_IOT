@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SETUP AND TOOLS (run on the host, outside Docker)
+# gen-env.py: creates .env from .env.example, with random passwords.
+# ==================================================================================================
 """Creates .env from .env.example, with random passwords.
 
 Usage:  python scripts/gen-env.py            (does not replace an existing .env)
@@ -40,6 +44,7 @@ def bcrypt_hash(password: str) -> str:
 
 
 def main() -> int:
+    """Writes .env and prints the Node-RED editor password once."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--force", action="store_true", help="replace the existing .env")
     args = ap.parse_args()
@@ -50,6 +55,7 @@ def main() -> int:
         return 1
 
     admin_password = secrets.token_urlsafe(12)
+    # Copy .env.example line by line; fill each empty value with a new secret
     lines = []
     for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines():
         key, sep, value = line.partition("=")

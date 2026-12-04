@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SETUP AND TOOLS (run on the host, outside Docker)
+# eda_offline.py: exploratory analysis of the dataset (outlier thresholds, cleaning statistics).
+# ==================================================================================================
 """Exploratory analysis of the offline dataset (IoT Planning, Track 2, Sprint 1).
 
 Calibrates the outlier thresholds and gives the cleaning statistics for the report. It runs every
@@ -39,11 +43,13 @@ REBALANCE_MIN_BIKES = 3   # unexplained change of at least this many bikes = ope
 
 
 def quantiles(values: list[float], qs=(0.0, 0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99, 0.999, 1.0)) -> str:
+    """One line with the chosen percentiles of the values."""
     v = sorted(values)
     return " | ".join(f"p{q * 100:g}={v[min(len(v) - 1, int(q * len(v)))]:.0f}" for q in qs)
 
 
 def main() -> int:
+    """Reads the dataset, validates each message like the Processor and prints a Markdown report."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--file", type=Path, default=ROOT / "dataset-IdC-2627" / "stage1_offline.jsonl")
     ap.add_argument("--stations", type=Path, default=ROOT / "dataset-IdC-2627" / "stations.json")
@@ -62,6 +68,7 @@ def main() -> int:
     departures: dict[str, list[datetime]] = defaultdict(list)
     arrivals: dict[str, list[datetime]] = defaultdict(list)
 
+    # Every message goes through the Processor's parse(): same flags and rejections as in MySQL
     with args.file.open("rb") as f:
         for line in f:
             if not line.strip():
@@ -129,6 +136,7 @@ def main() -> int:
     for sid, rows in statuses.items():
         dep, arr = sorted(departures[sid]), sorted(arrivals[sid])
         for (t0, b0), (t1, b1) in zip(rows, rows[1:]):
+            # Bikes that arrived minus bikes that left between the two status updates
             net_trips = ((bisect.bisect_right(arr, t1) - bisect.bisect_right(arr, t0))
                          - (bisect.bisect_right(dep, t1) - bisect.bisect_right(dep, t0)))
             unexplained = (b1 - b0) - net_trips
