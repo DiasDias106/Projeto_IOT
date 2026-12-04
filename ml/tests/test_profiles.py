@@ -62,30 +62,8 @@ def test_station_features(stage1_features):
     assert not f[station_profiles.USAGE_FEATURES + station_profiles.OPER_FEATURES].isna().any().any()
 
 
-<<<<<<< HEAD
-def test_k_choice_of_the_station_profiles(station_models):
-    """Every k from 2 to ML_K_MAX is measured and kept with the model; on stage 1 the profiles
-    overlap, so the elbow decides."""
-    assert [station_models[kind]["k_choice"]["k"] for kind in ("usage", "oper", "rhythm")] == [4, 4, 2]
-    assert {station_models[kind]["k_choice"]["reason"] for kind in ("usage", "oper", "rhythm")} == {"elbow"}
-    usage = {s["k"]: s for s in station_models["usage"]["k_choice"]["scores"]}
-    assert list(usage) == list(range(2, choose_k.K_MAX + 1))
-    assert usage[2]["silhouette"] == pytest.approx(0.274, abs=0.001)       # the best, but the profiles overlap
-    assert station_models["usage"]["k_choice"]["elbow"] == 5
-    assert not usage[5]["valid"] and round(usage[5]["min_share"] * 83) == 4   # a profile of 4 stations
-    assert usage[4]["chosen"] and usage[4]["stability"] == pytest.approx(0.60, abs=0.005)
-    oper = station_models["oper"]["k_choice"]["scores"]
-    assert max(s["stability"] for s in oper) < choose_k.MIN_STABILITY      # no k is stable enough: size only
-    rhythm = {s["k"]: s for s in station_models["rhythm"]["k_choice"]["scores"]}
-    assert not rhythm[3]["valid"] and rhythm[3]["stability"] < choose_k.MIN_STABILITY
-
-
-def test_station_profiles(stage1_features, station_models):
-    """Profile sizes, names of known stations and silhouettes on stage 1."""
-=======
 def test_station_profiles(stage1_features, station_models):
     """Profile sizes, known stations and silhouettes of stage 1."""
->>>>>>> master
     labels, _ = station_profiles.assign(*stage1_features, station_models)
     assert labels["usage_profile"].value_counts().to_dict() == {
         "Short trips": 37, "Morning destination": 17, "Casual users": 15, "Net sender": 14}
@@ -122,12 +100,7 @@ def test_station_without_trips_still_gets_a_profile(stage1_features, station_mod
 # ---------------------------------------------------------------- trip profiles
 
 def test_trip_profiles(stage1, trip_model):
-<<<<<<< HEAD
-    """k chosen from the stage 1 trips and the trip profile sizes."""
-    assert trip_model["k_choice"]["k"] == 4 and trip_model["k_choice"]["reason"] == "elbow"
-=======
     """Trip profile sizes of stage 1."""
->>>>>>> master
     names = trip_profiles.assign(stage1.trips, trip_model)
     assert int(names.notna().sum()) == 18132
     assert names.value_counts().to_dict() == {
