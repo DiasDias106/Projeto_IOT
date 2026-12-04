@@ -105,7 +105,6 @@ Descrição dos perfis e estações anómalas & perceber cada perfil sem ler os 
 \midrule
 \multicolumn{2}{@{}l}{\textit{No resto da plataforma}} \\
 Permissões mínimas no MQTT e no MySQL & uma password roubada dá pouco acesso \\ \midrule
-% TODO: confirmar com teste (as 19 856 mensagens da etapa 2 guardadas uma só vez)
 Entrega sem perdas nem duplicados & as 19\,856 mensagens da etapa~2 guardadas uma só vez \\ \midrule
 Dados suspeitos marcados, nunca apagados & tudo se pode verificar \\ \midrule
 Perfis das viagens e deteção de drift & mais informação sobre a procura \\ \midrule
@@ -173,7 +172,7 @@ energia e velocidade do replay.
 
 O broker é o Mosquitto 2.0.20, com a nossa configuração. Tem uma só porta, a 8883, aberta no host
 para o Cliente~1, e só aceita TLS 1.2 ou mais recente. A 8883 é a porta standard do MQTT sobre TLS
-(a 1883 é a do MQTT sem cifra). Não há acesso anónimo, e cada cliente só tem as permissões de que
+(a 1883 é a do MQTT sem cifra; \code{MQTT\_PORT=1883} no \code{.env} volta a ela). Não há acesso anónimo, e cada cliente só tem as permissões de que
 precisa (Secção~\ref{sec:sec}). A Tabela~\ref{tab:topics} lista os tópicos: os internos levam ao
 dashboard o estado de cada estação e um resumo da rede.
 
@@ -622,11 +621,9 @@ ficaram estáveis e comparáveis.
 Testámos a plataforma com testes unitários (pytest) e um script de segurança\extra: 57 testes do processador (cálculos, validação e
 flags), incluindo um com as 73\,580 mensagens do dataset; 11 testes do ML (Secção~\ref{sec:ml}); e 10 verificações de segurança: o broker recusa passwords erradas, clientes
 anónimos e ligações sem TLS, e respeita a ACL.
-% TODO: confirmar com teste (etapa 2 a --speed 1200 com a base de dados vazia)
-Com a base de dados vazia, a etapa~2, a
-\code{-{}-speed 1200}, guardou as 19\,856 mensagens, sem nenhuma rejeitada.
-% TODO: confirmar com teste (reinício do broker a meio da etapa 2)
-Um reinício do broker a
-meio da etapa~2 não fez perder nenhuma mensagem.
+Só com a etapa~1 carregada, a etapa~2, a
+\code{-{}-speed 1200}, guardou as 19\,856 mensagens, sem duplicados nem rejeitadas.
+Num reinício do broker a meio da etapa~2, o Cliente~1 e o processador voltaram a ligar-se em
+cerca de 1~s, com a sessão retomada, e não se perdeu nenhuma mensagem.
 
 \end{document}
