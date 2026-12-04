@@ -1,9 +1,44 @@
-# ML service
+# FOURTH SERVICE - Machine Learning
 
 Station and trip profiles from the course notebooks (`notebooks/`, 01 to 04), served over HTTPS inside
 the Docker network.
 
 ## How it works
+
+```mermaid
+flowchart TB
+    PROC["Processor (scheduler.py)"] -- "POST /train<br/>once, after stage 1" --> TRAIN
+    PROC -- "POST /assign<br/>every 6 h of event time" --> ASSIGN
+
+    subgraph api["main.py: Flask over HTTPS, one job at a time (a second one gets 409)"]
+        TRAIN["train()"]
+        ASSIGN["assign()"]
+    end
+
+    subgraph training["Training (service.py)"]
+        T1["data.py: stage 1 trips and status<br/>from MySQL (7 days)"] --> T2["station features (station_profiles.py)<br/>trip features (trip_profiles.py)"]
+        T2 --> T3["K-Means fits: usage k=4, operation k=3,<br/>rhythm k=3, trips k=6; clusters named by rules"]
+    end
+
+    subgraph assignment["Assignment (service.py)"]
+        A1["data.py: the last 7 days of event time"] --> A2["station features"]
+        A2 --> A3["profile of each station<br/>with the saved models (no refit)"]
+        A2 --> A4["anomalies.py: Isolation Forest (5 %)"]
+        A5["new completed trips"] --> A6["trip profile of each trip"]
+    end
+
+    TRAIN --> T1
+    T3 --> SAVE[("models.py: joblib files<br/>ml_models volume")]
+    T3 -- "then the first assignment" --> ASSIGN
+    ASSIGN --> A1
+    ASSIGN --> A5
+    SAVE -. "load" .-> A3
+    SAVE -. "load" .-> A6
+    A3 --> SC[("station_clusters<br/>one set of rows per assignment")]
+    A4 --> SC
+    A6 --> TP[("trip_profiles")]
+    SC --> NR["Node-RED reads them from MySQL<br/>(Station Profiles page)"]
+```
 
 1. **Training, once.** When stage 1 has been loaded, the processor calls `POST /train`. The service reads
    the 7 days of stage 1 from MySQL, fits the notebook models with the notebook parameters, and saves them
