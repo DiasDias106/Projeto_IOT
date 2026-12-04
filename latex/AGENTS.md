@@ -26,14 +26,17 @@ DASHBOARD.
 
 - The only reader is the professor. He wrote the spec, so do not present the theme: no context
   about bike-sharing, the city, the dataset or the questions of the spec. Start with what we built.
-- His English is not very good. Write simple Portuguese: short sentences, everyday words, one idea
-  per sentence, lists and tables instead of long paragraphs.
-- Use an English word only when the spec uses it (broker, dashboard, publisher, subscriber,
-  clustering, dataset, host, cloud, browser), it is shown on the dashboard or in the database
-  (flag), or it is a name (MQTT, TLS, QoS, Docker, Node-RED, K-Means, Isolation Forest). Otherwise use Portuguese: etapa (stage), reprodução (replay), variáveis (features),
-  silhueta (silhouette), desvio (drift), tarefas (threads), conteúdo (payload), hora dos dados
-  (event time), bicicleta elétrica (e-bike), ocasionais (casual users). Page and widget names of the
-  dashboard stay as they appear on screen (Live Operations, System Health).
+- He reads Portuguese well: write technical Portuguese and do not simplify it. Direct, concise,
+  simple and clear: one idea per sentence, lists and tables instead of long paragraphs, nothing
+  colloquial.
+- Use an English term when it makes the idea clearer: threads (not tarefas), payload, event time,
+  replay, drift, broker, dashboard, dataset, host, cloud, browser, flag, and names (MQTT, TLS, QoS,
+  Docker, Node-RED, K-Means, Isolation Forest). Keep Portuguese where it is just as clear: etapa
+  (stage), variáveis (features), silhueta, bicicleta elétrica, ocasionais (casual users).
+- The pages of the dashboard are ecrãs ("o ecrã System Health (ecrã novo)"). Screen and widget names
+  stay as on screen (Live Operations, System Health), and so do the live features: Mapa Live,
+  modo Live, resumo live.
+- Never write automático/automática: say what actually happens (who does it, when, with which rule).
 
 ## What the professor asks
 
@@ -103,7 +106,8 @@ prefix: `Tiago Freitas` and `fc67976@alunos.ciencias.ulisboa.pt`.
 - First person plural, with the accent in the past tense: usámos, implementámos, optámos,
   concluímos.
 - Concise and precise: short sentences, one idea each, no filler, no marketing words, no em dashes.
-- English terms: only the ones listed under Reader, without italics.
+- English terms: see Reader, without italics (the profile names keep `\emph`).
+- Captions of figures and tables are short: a title, not an explanation.
 - Connectives the authors use: "Porém,", "No entanto,", "Assim,", "Deste modo,", "pelo que",
   "uma vez que", "ou seja", "É de notar que".
 - Numbers: decimal comma (0,20; 72,1~s), thin space for thousands (`53\,724`), non-breaking space
