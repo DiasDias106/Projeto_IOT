@@ -1,8 +1,8 @@
 # ==================================================================================================
 # FOURTH SERVICE - Machine Learning
-# station_profiles.py: station profiles with K-Means (usage, operation, weekday rhythm), notebook 02.
+# station_profiles.py: station profiles with K-Means (usage, operation, weekday rhythm).
 # ==================================================================================================
-"""Station profiles (notebook 02).
+"""Station profiles.
 
 Three clusterings of the stations, each answering its own question with its own features:
 
@@ -13,7 +13,7 @@ Three clusterings of the stations, each answering its own question with its own 
 
 Skewed positive features are log-transformed (log1p) and the usage and operation features are
 standardised. K-Means cluster numbers are arbitrary, so every cluster is named with rules on its
-profile (notebook 02, sections 4.4, 5 and 6). The fitted scaler, model and names are saved, and new
+profile. The fitted scaler, model and names are saved, and new
 data is assigned to the same profiles with predict(), without clustering again.
 """
 from __future__ import annotations
@@ -46,7 +46,7 @@ ORDER = {
 }
 
 
-# ---------------------------------------------------------------- features (notebook 02, sections 1, 2, 6)
+# ---------------------------------------------------------------- features
 
 def _peak_balance(dep: pd.DataFrame, arr: pd.DataFrame, index: pd.Index, hours: range) -> pd.Series:
     """(arrivals - departures) / (arrivals + departures) on weekdays within the given hours."""
@@ -127,7 +127,7 @@ def station_features(tables: Tables) -> tuple[pd.DataFrame, pd.DataFrame, pd.Dat
     return features, dep_share, arr_share
 
 
-# ---------------------------------------------------------------- naming rules (notebook 02)
+# ---------------------------------------------------------------- naming rules
 
 def name_usage_clusters(prof: pd.DataFrame) -> dict[int, str]:
     """prof: median usage features per cluster."""
@@ -171,7 +171,7 @@ def name_rhythm_clusters(dep_share: pd.DataFrame, arr_share: pd.DataFrame, label
 
 def bootstrap_stability(z: np.ndarray, k: int, n_boot: int = 100, seed: int = SEED) -> float:
     """Mean adjusted Rand index between the reference clustering and models fitted on bootstrap
-    samples of the stations (notebook 02, section 4.2). 1 = always the same grouping."""
+    samples of the stations. 1 = always the same grouping."""
     rng = np.random.default_rng(seed)
     reference = KMeans(n_clusters=k, n_init=N_INIT, random_state=seed).fit_predict(z)
     scores = []

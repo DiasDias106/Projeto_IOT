@@ -2,7 +2,7 @@
 # FOURTH SERVICE - Machine Learning
 # models.py: saves and loads the trained models (joblib files in the ml_models volume).
 # ==================================================================================================
-"""Saved models (joblib), one file per model as in the notebooks' models/ folder.
+"""Saved models (joblib), one file per model.
 
 Each file holds a dict with the features, the fitted scaler and K-Means model, the cluster names and
 the training metadata, so the profiles can be assigned to new data without clustering again.

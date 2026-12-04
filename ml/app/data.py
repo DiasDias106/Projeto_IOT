@@ -1,15 +1,14 @@
 # ==================================================================================================
 # FOURTH SERVICE - Machine Learning
-# data.py: reads the stations, trips and station states of a time window from MySQL (notebook 01).
+# data.py: reads the stations, trips and station states of a time window from MySQL.
 # ==================================================================================================
-"""Data preparation (notebook 01): the tables the profiles are built from.
+"""Data preparation: the tables the profiles are built from.
 
-The tables have the same columns as the CSV files of notebook 01, but they are read from MySQL and
-cover a time window [start, end):
+The tables are read from MySQL and cover a time window [start, end):
 
   stations   station_id -> name, city, lat, lon, capacity
   trips      one row per trip completed in the window (ended_at inside it), with distance, speed,
-             energy, time features and the notebook's flags (start/end in network, round trip,
+             energy, time features and flags (start/end in network, round trip,
              short, long)
   intervals  the state of every station over time: each status row lasts until the next row of the
              same station, the last one until the end of the window, and the state a station had
@@ -87,7 +86,7 @@ def haversine_km(lat1, lon1, lat2, lon2):
 
 
 def prepare_trips(raw: pd.DataFrame, stations: pd.DataFrame) -> pd.DataFrame:
-    """Notebook 01, section 3. raw has the columns of the trips table (TRIP_COLUMNS)."""
+    """Trips table with distance, speed, energy and flags. raw has the columns of the trips table (TRIP_COLUMNS)."""
     t = raw.rename(columns={"trip_id": "ride_id", "rideable_type": "bike_type", "member_casual": "user_type"}).copy()
     t["started_at"] = pd.to_datetime(t["started_at"])
     t["ended_at"] = pd.to_datetime(t["ended_at"])
@@ -95,7 +94,7 @@ def prepare_trips(raw: pd.DataFrame, stations: pd.DataFrame) -> pd.DataFrame:
     for col in ("start_lat", "start_lng", "end_lat", "end_lng"):
         t[col] = pd.to_numeric(t[col], errors="coerce")
 
-    # Flags of notebook 01: start and end inside the network, round trip
+    # Flags: start and end inside the network, round trip
     in_network = set(stations.index)
     t["start_in_network"] = t["start_station_id"].isin(in_network)
     t["end_in_network"] = t["end_station_id"].isin(in_network)
@@ -128,7 +127,7 @@ def prepare_trips(raw: pd.DataFrame, stations: pd.DataFrame) -> pd.DataFrame:
 
 
 def prepare_intervals(status: pd.DataFrame, window: Window) -> pd.DataFrame:
-    """Notebook 01, section 4. status: rows of station_status (with seq), including the last row
+    """State intervals of every station. status: rows of station_status (with seq), including the last row
     before window.start of each station."""
     iv = status.rename(columns={"ts": "start", **STATUS_COLUMNS}).copy()
     iv["start"] = pd.to_datetime(iv["start"])

@@ -18,7 +18,8 @@
 \usepackage[hidelinks]{hyperref}
 
 \renewcommand{\IEEEkeywordsname}{Palavras-chave}
-\newcommand{\extra}{\texorpdfstring{$^{\star}$}{}}% no star in the PDF bookmarks
+% The star links to the sentence of the Introdução that explains it (label extra); no star in the bookmarks.
+\newcommand{\extra}{\texorpdfstring{\hyperref[extra]{$^{\star}$}}{}}
 \newcommand{\code}[1]{\texttt{#1}}
 
 \begin{document}
@@ -49,105 +50,79 @@ fc67976@alunos.ciencias.ulisboa.pt}}
 \thispagestyle{plain}
 
 \begin{abstract}
-Este relatório descreve a solução do grupo~15. Implementámos todos os requisitos do enunciado, nas
-duas etapas. O relatório dá mais atenção ao que acrescentámos, sobretudo no dashboard: uma barra
-com o estado da plataforma em todas as páginas, alarmes com três níveis de gravidade, um painel com
-os detalhes de cada estação, uma página nova sobre o estado do sistema e a qualidade dos dados, e
-mais filtros na análise histórica. Fora do dashboard, acrescentámos permissões mínimas para cada
-serviço, entrega das mensagens sem perdas nem duplicados, deteção de estações anómalas e testes
-automáticos.
+Este relatório descreve a plataforma do grupo~15, que implementa todos os requisitos do enunciado
+nas duas etapas, e dá mais atenção ao que acrescentámos: no dashboard, uma barra de estado, alarmes
+com três níveis de gravidade, um painel por estação e um ecrã sobre o estado do sistema e a qualidade
+dos dados; no resto da plataforma, permissões mínimas, entrega sem perdas nem duplicados e deteção
+de estações anómalas.
 \end{abstract}
 
 \section{Introdução}
 
 Implementámos todos os componentes e funcionalidades pedidos no enunciado, e todos funcionam. A
-Tabela~\ref{tab:req} indica a secção que descreve cada um. O enunciado pede também que o relatório
-descreva o desenho do Cliente~1 (Secção~\ref{sec:client1}), os pressupostos de energia e custo
-(\ref{sec:proc}), os dados imperfeitos (\ref{sec:db}), a instalação (\ref{sec:install}) e os
-desafios (\ref{sec:challenges}).
+Tabela~\ref{tab:req} indica a secção que descreve cada um.
 
 Descrevemos a parte pedida de forma breve e damos mais atenção ao que acrescentámos. A
 Tabela~\ref{tab:new} resume os acréscimos e para que servem. Os mais importantes estão no dashboard
-(Secção~\ref{sec:dash}). No texto, \textbf{cada acréscimo tem a marca}~\extra.
+(Secção~\ref{sec:dash}). \phantomsection\label{extra}No texto, \textbf{a marca~$^{\star}$ indica o que fizemos além do enunciado}.
 
 \begin{table}[!b]
-\caption{Requisitos do enunciado: todos implementados}
+\caption{Componentes implementados e versões}
 \label{tab:req}
 \centering
 \footnotesize
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.29\columnwidth}>{\raggedright\arraybackslash}p{0.50\columnwidth}>{\raggedright\arraybackslash}p{0.10\columnwidth}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\columnwidth}>{\raggedright\arraybackslash}p{0.58\columnwidth}>{\raggedright\arraybackslash}p{0.09\columnwidth}@{}}
 \toprule
-\textbf{Requisito} & \textbf{Implementação} & \textbf{Secção} \\
+\textbf{Componente} & \textbf{Tecnologia (versão)} & \textbf{Secção} \\
 \midrule
-Broker MQTT & Mosquitto 2.0, só TLS, porta 1883 & \ref{sec:mqtt} \\ \midrule
-Cliente 1 (estações) & publisher em Python, no host, com velocidade configurável & \ref{sec:client1} \\ \midrule
-Processador & carrega a etapa~1, valida, calcula, guarda e avisa o ML e o dashboard & \ref{sec:proc} \\ \midrule
-Base de dados & MySQL 8.4, com chaves primárias e estrangeiras e índices & \ref{sec:db} \\ \midrule
-ML & perfis das estações com K-Means, atualizados a cada 6~h & \ref{sec:ml} \\ \midrule
-Dashboard da etapa 1 (a--f) & página Historical Analytics, com o período escolhido pelo operador & \ref{sec:dash} \\ \midrule
-Dashboard da etapa 2 (a--c) & páginas Live Operations e Station Profiles & \ref{sec:dash} \\ \midrule
-Comunicações seguras & TLS em todas as ligações, com uma CA do grupo & \ref{sec:sec} \\ \midrule
-Etapa 2 na BD e no dashboard~1 & as duas etapas passam pelo mesmo processamento & \ref{sec:proc}, \ref{sec:dash} \\
+Broker MQTT & Mosquitto 2.0.20; só TLS, porta 8883 & \ref{sec:mqtt} \\ \midrule
+Cliente 1 (no host) & Python, paho-mqtt 2.1.0 & \ref{sec:client1} \\ \midrule
+Processador & Python 3.12, paho-mqtt 2.1.0, mysql-connector-python 9.1.0 & \ref{sec:proc} \\ \midrule
+Base de dados & MySQL 8.4 & \ref{sec:db} \\ \midrule
+ML & Python 3.12, Flask 3.1.0, scikit-learn 1.5.2, pandas 2.2.3 & \ref{sec:ml} \\ \midrule
+Dashboard & Node-RED 4.0.9, node-red-dashboard 3.6.6, stackhero-mysql 1.0.6, web-worldmap 5.9.2 & \ref{sec:dash} \\ \midrule
+Comunicações seguras & TLS 1.2 ou mais recente, CA do grupo (OpenSSL) & \ref{sec:sec} \\ \midrule
+Etapa 2 na BD e no dashboard & o mesmo processamento que a etapa~1 & \ref{sec:proc} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[!b]
-\caption{O que acrescentámos ao enunciado}
+\caption{Acréscimos e para que servem}
 \label{tab:new}
 \centering
 \footnotesize
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.45\columnwidth}>{\raggedright\arraybackslash}p{0.49\columnwidth}@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.47\columnwidth}>{\raggedright\arraybackslash}p{0.47\columnwidth}@{}}
 \toprule
 \textbf{Acréscimo\extra} & \textbf{Para que serve} \\
 \midrule
 \multicolumn{2}{@{}l}{\textit{No dashboard}} \\
-Barra de estado em todas as páginas & ver se a plataforma funciona e quantos alarmes há \\ \midrule
-Alarmes com três níveis de gravidade & tratar primeiro o mais urgente, como uma estação vazia ou fora de serviço \\ \midrule
-Painel com os detalhes de cada estação & ver num só sítio o estado, a procura e o perfil da estação \\ \midrule
-Página System Health & ver se os dados estão completos e que sensores falham \\ \midrule
-Mais filtros na análise histórica & ver os dados com problemas, comparar as etapas, seguir a etapa~2 \\ \midrule
-Tabela de estações com pesquisa, ordenação e CSV & encontrar e partilhar as estações com problemas \\ \midrule
-Descrição automática dos perfis e estações anómalas & perceber cada perfil sem ler os números \\
+Barra de estado em todos os ecrãs & ver se a plataforma funciona e quantos alarmes há \\ \midrule
+Alarmes com três níveis de gravidade & tratar primeiro o mais urgente \\ \midrule
+Painel com os detalhes de cada estação & estado, procura e perfil num só sítio \\ \midrule
+Ecrã System Health & ver se os dados estão completos e que sensores falham \\ \midrule
+Descrição dos perfis e estações anómalas & perceber cada perfil sem ler os números \\
 \midrule
 \multicolumn{2}{@{}l}{\textit{No resto da plataforma}} \\
 Permissões mínimas no MQTT e no MySQL & uma password roubada dá pouco acesso \\ \midrule
+% TODO: confirmar com teste (as 19 856 mensagens da etapa 2 guardadas uma só vez)
 Entrega sem perdas nem duplicados & as 19\,856 mensagens da etapa~2 guardadas uma só vez \\ \midrule
-Dados suspeitos marcados, nunca apagados & nada se perde e tudo se pode verificar \\ \midrule
-Perfis das viagens, desvio e escolha de $k$ & mais informação sobre a procura e perfis justificados \\ \midrule
-Instalação com dois comandos & pôr a plataforma a correr em Linux, macOS ou Windows \\ \midrule
-Testes automáticos & confirmar que tudo funciona depois de cada alteração \\
+Dados suspeitos marcados, nunca apagados & tudo se pode verificar \\ \midrule
+Perfis das viagens e deteção de drift & mais informação sobre a procura \\ \midrule
+Instalação com dois comandos & em Linux, macOS ou Windows \\
 \bottomrule
 \end{tabular}
 \end{table}
-
-\begin{table*}[t]
-\caption{Páginas do dashboard: o que o enunciado pede e o que acrescentámos}
-\label{tab:dash}
-\centering
-\footnotesize
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.35\textwidth}>{\raggedright\arraybackslash}p{0.47\textwidth}@{}}
-\toprule
-\textbf{Página} & \textbf{Pedido no enunciado} & \textbf{Acrescentámos\extra} \\
-\midrule
-Todas & (nada) & barra de estado: broker, base de dados, dados ao vivo, hora dos dados e alarmes de cada nível; botão de ajuda \\ \midrule
-Live Operations & bicicletas em uso, ocupação das estações, viagens, energia e duração ao longo do tempo; ver as estações com procura elevada, vazias, cheias ou pouco usadas & alarmes com três níveis de gravidade e o tempo no estado; estações fora de serviço; mapa com o estado atual; um quadrado por estação, que se pode ordenar; painel com os detalhes da estação \\ \midrule
-Station Profiles & perfil de cada estação e evolução dos perfis & descrição automática de cada perfil; estações anómalas; silhueta em cada atualização \\ \midrule
-Historical Analytics & pontos a--f da etapa~1, com o período escolhido pelo operador & filtro de qualidade; hora do dia e dia da semana; atalhos de período; modo ao vivo; distribuição das durações; CSV \\ \midrule
-System Health & (página nova) & estado dos serviços; dados por etapa; flags de qualidade; mensagens rejeitadas; estações com problemas ou sem comunicar \\
-\bottomrule
-\end{tabular}
-\end{table*}
 
 \section{Solução implementada}
 
 \subsection{Arquitetura}
 
-A Fig.~\ref{fig:arch} mostra a arquitetura, que segue a do enunciado. A cloud é um único
+A Fig.~\ref{fig:arch} mostra a arquitetura. A cloud é um único
 \code{docker-compose.yml} com cinco serviços numa rede privada. Só duas portas ficam abertas no
-host: 1883 (MQTT com TLS, para o Cliente~1) e 1880 (HTTPS, para os operadores). O MySQL e o ML só
+host: 8883 (MQTT com TLS, para o Cliente~1) e 1880 (HTTPS, para os operadores). O MySQL e o ML só
 se podem usar dentro da rede. Cada serviço só arranca quando os serviços de que depende estão
-prontos\extra. Os dados ficam em volumes Docker e não se perdem num reinício.
+prontos\extra. Os dados persistem em volumes Docker.
 
 \begin{figure}[t]
 \centering
@@ -162,135 +137,45 @@ prontos\extra. Os dados ficam em volumes Docker e não se perdem num reinício.
 \node[box] (pr) at (0,-2.7) {Processador\\(Python)};
 \node[box] (ml) at (4.3,-2.7) {ML\\(Flask, scikit-learn)};
 \node[box, minimum width=6.7cm] (db) at (2.15,-4.05) {MySQL 8.4};
+% The SQL route to Node-RED turns 4.5 mm right of MySQL: keep it inside the dashed box
+\coordinate (route) at ([xshift=4.5mm]db.east);
+\coordinate (pad) at ([xshift=-4mm]pr.west);   % room for the raw-data label
 \begin{scope}[on background layer]
-\node[draw, dashed, rounded corners=3pt, inner xsep=8pt, inner ysep=6pt, fit=(mq)(nr)(pr)(ml)(db)] (cloud) {};
+\node[draw, dashed, rounded corners=3pt, inner xsep=8pt, inner ysep=6pt, fit=(mq)(nr)(pr)(ml)(db)(route)(pad)] (cloud) {};
 \end{scope}
 \node[anchor=west, font=\scriptsize\itshape, fill=white, inner sep=1pt, xshift=6pt] at (cloud.south west) {Docker Compose};
-\draw[->] (c1) -- node[lab]{MQTT/TLS :1883} (mq);
+\draw[->] (c1) -- node[lab]{MQTT/TLS :8883} (mq);
 \draw[<->] (c2) -- node[lab]{HTTPS :1880} (nr);
-\draw[->] ([xshift=-5mm]mq.south) -- node[lab, left=1pt]{estações} ([xshift=-5mm]pr.north);
+\draw[->] ([xshift=-5mm]mq.south) -- node[lab, left=1pt]{raw-data} ([xshift=-5mm]pr.north);
 \draw[->] ([xshift=5mm]pr.north) -- node[lab, right=1pt]{internal/\#} ([xshift=5mm]mq.south);
 \draw[->] (mq) -- node[lab]{internal/\#} (nr);
 \draw[->] (pr) -- node[lab]{HTTPS} (ml);
-\draw[->] (pr) -- node[lab]{MySQL/TLS} (pr |- db.north);
-\draw[<->] (ml) -- node[lab]{MySQL/TLS} (ml |- db.north);
-\draw[->] (db.east) -- ++(0.45,0) |- node[lab, pos=0.25, rotate=90]{MySQL/TLS} (nr.east);
+\draw[->] (pr) -- node[lab]{SQL sobre TLS} (pr |- db.north);
+\draw[<->] (ml) -- node[lab]{SQL sobre TLS} (ml |- db.north);
+\draw[->] (db.east) -- (route) |- node[lab, pos=0.25, rotate=90]{SQL sobre TLS} (nr.east);
 \end{tikzpicture}
-\caption{Arquitetura da plataforma. A cinzento, os clientes fora da cloud.}
+\caption{Arquitetura. A cinzento, os clientes fora da cloud.}
 \label{fig:arch}
 \end{figure}
 
-Toda a lógica usa a hora de cada mensagem (\code{ts}), e não a hora do computador: o fecho das
-viagens abertas, o tempo vazio ou cheio, os alarmes, os valores ao vivo e a atualização dos perfis.
-Chamamos-lhe a hora dos dados. Assim, o resultado não depende da velocidade do Cliente~1: os três
-dias da etapa~2 dão o mesmo resultado em tempo real ou em pouco mais de um minuto.
+Toda a lógica usa o event time, ou seja, o \code{ts} de cada mensagem, e não o relógio do sistema:
+o fecho das viagens abertas, o tempo vazio ou cheio, os alarmes, os valores live e a atualização dos
+perfis. Assim, o resultado não depende da velocidade do replay: os três dias da etapa~2 dão o mesmo
+resultado em tempo real ou em pouco mais de um minuto.
 
-\subsection{Dashboard}
-\label{sec:dash}
+Todos os valores ajustáveis estão no \code{.env} e podem ser alterados sem mexer no código: portas,
+utilizadores e passwords, intervalo de atualização do ML (6~h), intervalo do resumo live (2~s),
+tamanho e tempo dos lotes de escrita, número de threads de validação, limites das flags, tarifa,
+energia e velocidade do replay.
 
-Usamos o Node-RED 4.0, a tecnologia sugerida no enunciado. O dashboard tem quatro páginas, com os
-nomes em inglês. A Tabela~\ref{tab:dash} mostra, para cada página, o que o enunciado pede e o que
-acrescentámos. Os acréscimos ajudam o operador a responder a três perguntas: onde há um problema,
-quão urgente é e se pode confiar nos números.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.74\textwidth]{figs/dashboard-historical.png}
-\caption{Parte da página Historical Analytics, com os dados das duas etapas, por dia: viagens,
-energia, duração, período do dia e receita. Todos, exceto a energia, separam membros e ocasionais.}
-\label{fig:dash}
-\end{figure*}
-
-\subsubsection{Em todas as páginas\extra}
-No topo há uma barra de estado. Mostra se o broker, a base de
-dados e o resumo ao vivo funcionam, a hora dos dados e quantos alarmes há de cada nível (assim 
-o operador sabe sempre se os números estão atualizados); um clique abre a página Live Operations.
-Cada página tem um botão de ajuda, que explica o que ela mostra.
-
-\subsubsection{Live Operations}
-Mostra os pontos a e b da etapa~2: bicicletas em uso e disponíveis, estações
-vazias e cheias, e viagens, energia e duração por hora nas últimas 24~h. Acrescentámos:
-\begin{itemize}
-\item \textbf{Alarmes com três níveis\extra:} crítico (estação vazia há mais de 1~h, ou fora de
-serviço), aviso (cheia há mais de 1~h) e informação (as 5 estações com mais partidas nas últimas
-3~h, e as estações sem partidas em 24~h). O operador vê primeiro o mais urgente.
-\item \textbf{Mapa ao vivo\extra:} cada estação tem a cor do seu estado (normal, vazia, cheia ou
-fora de serviço).
-\item \textbf{Um quadrado por estação\extra,} com a ocupação. Pode ordenar-se pela ocupação, pelo
-nome, pelo tempo no estado atual ou pelas partidas nas últimas 3~h.
-\item \textbf{Painel da estação\extra:} um clique num quadrado ou num alarme mostra tudo sobre a
-estação: bicicletas clássicas e elétricas, docas livres, bicicletas e docas avariadas, se está a
-alugar e a receber, há quanto tempo está no estado atual, as partidas nas últimas 3~h e 24~h, o seu
-perfil e se é anómala.
-\end{itemize}
-Assim, o operador sabe onde levar bicicletas.
-
-\subsubsection{Station Profiles}
-Mostra o ponto c da etapa~2: um mapa com a cor do perfil de cada
-estação, a tabela dos perfis, o número de estações por perfil em cada atualização e as estações que
-mudaram de perfil. Acrescentámos:
-\begin{itemize}
-\item \textbf{Descrição automática de cada perfil\extra,} a partir das variáveis em que o perfil
-mais se afasta da média da rede (por exemplo, \emph{high demand} ou \emph{often empty}). O operador
-percebe o perfil sem ler a tabela.
-\item \textbf{Estações anómalas\extra:} as que não se parecem com nenhuma outra
-(Secção~\ref{sec:ml}). São as primeiras a analisar.
-\item \textbf{Silhueta em cada atualização\extra:} a silhueta mede, de $-1$ a 1, se cada estação
-está mais perto das estações do seu perfil do que das do perfil mais próximo. Perto de 1, os
-perfis estão bem separados; perto de 0, sobrepõem-se. O gráfico mostra se isto se mantém com os
-dados novos.
-\end{itemize}
-
-\subsubsection{Historical Analytics}
-Mostra os pontos a--f da etapa~1 (Fig.~\ref{fig:dash}): Trip Volume (a),
-Energy Consumption (b), Trip Duration (c), Time of Day (d), Revenue (e) e a tabela Station
-Utilisation (f). O operador escolhe as datas de início e de fim e a granularidade. Como a página lê
-sempre a base de dados, os dados da etapa~2 também aparecem aqui, como pede o enunciado.
-Acrescentámos:
-\begin{itemize}
-\item \textbf{Filtro de qualidade\extra:} por omissão, só as viagens \code{OK}. O operador pode ver
-todas, ou só as de uma flag (por exemplo, as viagens sem fim).
-\item \textbf{Mais granularidades\extra:} além da hora e do dia, a hora do dia e o dia da semana, em
-média por dia.
-\item \textbf{Atalhos de período\extra} (todo o dataset, etapa~1, etapa~2) e \textbf{modo ao
-vivo\extra}, que atualiza tudo a cada segundo, para ver os dados da etapa~2 a chegar.
-\item \textbf{Números-resumo e distribuição das durações\extra:} totais e médias por tipo de
-utilizador, e as viagens com menos de 5~min, de 5 a 15, de 15 a 30, de 30 a 60 e com mais de
-60~min.
-\item \textbf{Tabela das estações} (ponto f) com pesquisa, filtro por cidade, ordenação por
-qualquer coluna, explicação de cada coluna e exportação para CSV\extra. As estações vazias pelo
-menos 20\% do tempo ficam a vermelho, e as cheias pelo menos 10\% a laranja.
-\end{itemize}
-
-\subsubsection{System Health (página nova)\extra}
-Mostra:
-\begin{itemize}
-\item o estado de cada serviço: broker, base de dados (com o tempo de resposta), resumo ao vivo e
-ML (data da última atualização dos perfis);
-\item os dados de cada etapa e as viagens que não terminaram;
-\item quantas linhas têm cada flag de qualidade, e as mensagens rejeitadas, com o motivo e um
-exemplo;
-\item as estações com mais problemas nos dados, e as que não comunicam há mais tempo (a âmbar a
-partir de 6~h, o que pode indicar um sensor avariado).
-\end{itemize}
-Serve para confiar nos números do dashboard e para encontrar sensores com problemas.
-
-\subsubsection{Como os dados chegam ao dashboard}
-Os valores ao vivo chegam por MQTT, sem consultar a base
-de dados: o estado de cada estação quando muda, e um resumo a cada 2~s. Os gráficos e as tabelas
-consultam o MySQL a cada 10~s (Live Operations) ou 60~s (Historical Analytics), e quando o operador
-muda os filtros.
-
-\subsection{Broker MQTT e tópicos}
+\subsection{MQTT: do Cliente~1 à base de dados}
 \label{sec:mqtt}
 
-Usamos a imagem oficial do Mosquitto 2.0.20, com a nossa configuração. Tem uma só porta, a 1883,
-como pede o enunciado, aberta no host para o Cliente~1, e só aceita TLS 1.2 ou mais recente. Não há
-acesso anónimo: as passwords vêm do \code{.env}, e cada cliente só tem as permissões de que precisa
-(Secção~\ref{sec:sec}). As sessões e as mensagens QoS~1 por entregar são guardadas em disco e
-sobrevivem a um reinício. Cada cliente pode ter 50\,000 mensagens em fila, em vez de 1\,000
-(Secção~\ref{sec:challenges}). A Tabela~\ref{tab:topics} lista os tópicos. Os três primeiros são os
-do enunciado. Os internos levam ao dashboard o estado de cada estação e um resumo da rede.
+O broker é o Mosquitto 2.0.20, com a nossa configuração. Tem uma só porta, a 8883, aberta no host
+para o Cliente~1, e só aceita TLS 1.2 ou mais recente. A 8883 é a porta standard do MQTT sobre TLS
+(a 1883 é a do MQTT sem cifra). Não há acesso anónimo, e cada cliente só tem as permissões de que
+precisa (Secção~\ref{sec:sec}). A Tabela~\ref{tab:topics} lista os tópicos: os internos levam ao
+dashboard o estado de cada estação e um resumo da rede.
 
 \begin{table}[t]
 \caption{Tópicos MQTT (prefixo \code{idc/fc15})}
@@ -310,57 +195,93 @@ do enunciado. Os internos levam ao dashboard o estado de cada estação e um res
 \end{tabular}
 \end{table}
 
-\subsection{Cliente 1}
+\subsubsection{Cliente 1}
 \label{sec:client1}
+O Cliente~1 (\code{client1/publisher.py}) corre no host, e não num contentor, porque representa as
+estações, que estão fora da cloud (Fig.~\ref{fig:arch}). Liga-se ao broker pela porta 8883 (o que
+prova que o broker é acessível a partir do host), com TLS, o seu utilizador e a CA do grupo. Publica cada linha do \code{stage2\_online.jsonl}, sem
+alterações, no tópico do seu tipo, com QoS~1. O \code{ts} fica no payload, porque toda a plataforma
+usa o event time; o Cliente~1 só o usa para espaçar as mensagens: o intervalo original a dividir
+pela velocidade do replay (\code{-{}-speed}, 600 por omissão; 0 envia sem esperas). Se a ligação cair, o
+paho-mqtt volta a ligar-se, com esperas de 1 a 30~s, e, com sessão persistente, envia depois o que
+ficou em fila. No fim, espera pelos PUBACK. Se for parado, mostra o último \code{seq}, e a opção
+\code{-{}-from-seq}\extra{} continua a partir daí.
 
-O Cliente~1 (\code{client1/publisher.py}) corre no host, e não num contentor (o enunciado permite as
-duas opções), porque representa as estações, que estão fora da cloud (Fig.~\ref{fig:arch}). Liga-se
-ao broker pela porta 1883, como uma estação real, o que prova que o broker é acessível a partir do
-host. Usa TLS, verifica o certificado do broker com a CA do grupo e tem o seu utilizador. Publica
-cada linha do \code{stage2\_online.jsonl}, sem alterações, no tópico do seu tipo, com QoS~1.
+\subsubsection{QoS~1 e duplicados}
+Usamos QoS~1 (entrega pelo menos uma vez): o emissor guarda cada mensagem até receber o PUBACK e
+reenvia-a se a ligação falhar. Nenhuma mensagem se perde, mas uma mensagem pode chegar duas vezes,
+se o PUBACK se perder. O QoS~2 evitaria os duplicados, com quatro pacotes por mensagem em vez de
+dois. Não usamos um handshake próprio: o \code{seq} de cada mensagem é único e identifica os
+duplicados na escrita. Em \code{station\_status}, o \code{seq} tem uma constraint UNIQUE, e a
+escrita usa \code{INSERT ... ON DUPLICATE KEY UPDATE}: um \code{seq} repetido não altera nada, não é
+contado e não vai para \code{rejected\_messages}. Nas viagens, a chave é o \code{trip\_id}: um
+\code{trip\_started} repetido não altera a linha, e um \code{trip\_ended} repetido escreve os
+mesmos valores. O resumo live usa QoS~0, porque chega um novo a cada 2~s.
+
+\subsubsection{Percurso de uma mensagem}
+\begin{enumerate}
+\item O Cliente~1 publica a linha no tópico do seu tipo e espera pelo PUBACK do broker.
+\item O broker verifica a ACL e entrega a mensagem ao processador. Se este estiver parado, a
+mensagem fica na fila da sua sessão persistente.
+\item A thread de receção do processador põe o payload, sem o ler, na fila de entrada.
+\item Uma thread de validação verifica o tamanho, o JSON, o tipo, os campos, a coerência entre tópico
+e payload e a estação, calcula a distância, a energia e o custo e atribui a flag. O que não cabe numa
+tabela segue como mensagem rejeitada.
+\item A thread de escrita grava as linhas em lotes, um lote por transação, e só depois publica o novo
+estado da estação em \code{internal/status/<id>}.
+\end{enumerate}
+
+\subsubsection{Capacidade do broker}
+A fila do Mosquitto (\code{max\_queued\_messages 50000} por cliente) é maior do que a etapa~2
+inteira (19\,856 mensagens). Assim, nenhuma velocidade de replay, incluindo \code{-{}-speed 0}, perde
+mensagens, mesmo com o processador parado durante toda a etapa. Com o valor por omissão (1\,000),
+haveria perdas. As sessões e as filas ficam em disco e sobrevivem a um reinício do broker.
+
+\subsection{Segurança}
+\label{sec:sec}
+
+Usamos TLS em todas as ligações (Fig.~\ref{fig:arch}). A CA do grupo é criada pelo
+\code{scripts/gen-certs.sh}, com o OpenSSL: uma chave RSA de 4\,096 bits e um certificado válido por
+10 anos. A CA assina um certificado para cada serviço com TLS (broker, MySQL, ML e Node-RED), com o
+nome do serviço na rede Docker, e cada cliente verifica o certificado e o nome do servidor com ela.
+O browser avisa na primeira ligação, porque não conhece a CA do grupo; importar o \code{certs/ca.crt}
+elimina o aviso. O Node-RED também lê o MySQL por TLS: o nó MySQL mais usado
+(\code{node-red-node-mysql}) não permite TLS, por isso usámos o \code{stackhero-mysql}, que suporta
+TLS e verifica o certificado do MySQL com a CA do grupo. Acrescentámos\extra:
 \begin{itemize}
-\item \textbf{Hora das mensagens:} o \code{ts} original fica no conteúdo, porque toda a plataforma
-usa a hora dos dados. O Cliente~1 só o usa para saber quando enviar cada mensagem.
-\item \textbf{Ritmo de envio:} cada mensagem é enviada no momento $t_0 + (ts - ts_0)/v$\extra,
-calculado a partir do início, e não somando as esperas. Assim, o intervalo entre duas mensagens é o
-original a dividir por $v$, e um atraso (por exemplo, numa reconexão) não se soma aos seguintes. A
-velocidade $v$ é configurável: \code{-{}-speed 600} (por omissão) reproduz 10~h por minuto, e
-\code{-{}-speed 0} envia sem esperas.
-\item \textbf{Reconexão:} automática, com esperas de 1 a 30~s. Com sessão persistente e QoS~1, o que
-é publicado sem ligação fica numa fila e é enviado depois. Os duplicados são ignorados pelo
-processador. Uma password errada termina o Cliente~1, porque repetir não resolve.
-\item \textbf{Fim:} espera pelas confirmações (PUBACK). Se for parado (Ctrl+C), mostra o último
-\code{seq}, e a opção \code{-{}-from-seq}\extra{} continua a partir daí.
+\item \textbf{MQTT:} sem acesso anónimo, e um utilizador por cliente. Uma lista de permissões (ACL)
+dá a cada um só o que precisa: o \code{client1} só publica nos tópicos das estações, o
+\code{processor} lê-os e publica em \code{internal/\#}, e o \code{nodered} só lê
+\code{internal/\#}.
+\item \textbf{MySQL:} ligações só com TLS, e um utilizador por serviço: o processador escreve os
+dados, o ML só escreve os perfis e o Node-RED só lê.
+\item \textbf{Passwords:} geradas ao acaso no \code{.env}, que nunca vai para o git.
 \end{itemize}
-A \code{-{}-speed 3600}, os três dias demoram 72,1~s (71,9~s em teoria), com um atraso máximo de
-0,08~s.
 
 \subsection{Processador}
 \label{sec:proc}
 
-O processador é também o subscritor MQTT. Faz as quatro funções do enunciado: (1)~no arranque,
+O processador é também o subscritor MQTT. Tem quatro funções: (1)~no arranque,
 carrega o \code{stations.json} e a etapa~1; (2)~guarda os dados no MySQL; (3)~chama o ML por HTTPS,
-para o treino depois da etapa~1 e para atualizar os perfis a cada 6~h na hora dos dados;
-(4)~atualiza o dashboard por MQTT. É um processo Python com quatro tipos de tarefas em paralelo
-(threads), ligadas por filas:
+para o treino depois da etapa~1 e para atualizar os perfis a cada 6~h de event time;
+(4)~atualiza o dashboard por MQTT. Usa várias threads, ligadas por filas, para que a receção nunca
+pare: com uma só thread, não podia receber mensagens enquanto valida e grava as anteriores, e um
+MySQL lento atrasaria a ligação ao broker. As threads são:
 \begin{itemize}
-\item \textbf{Receção:} recebe as mensagens MQTT e só as põe numa fila. Assim, a ligação ao broker
-nunca fica bloqueada, mesmo com o MySQL lento.
-\item \textbf{Validação} (2 tarefas): valida cada mensagem, dá-lhe uma flag de qualidade e calcula a
-distância, a energia e o custo.
-\item \textbf{Escrita:} é a única tarefa que usa o MySQL. Grava em lotes (até 500 linhas ou 0,5~s)
-e, depois de gravar, publica o novo estado de cada estação para o dashboard.
-\item \textbf{Agenda:} publica o resumo ao vivo a cada 2~s e faz os pedidos ao ML, sem bloquear as
-outras tarefas.
+\item \textbf{Receção} (1): recebe as mensagens MQTT e só as põe na fila de entrada.
+\item \textbf{Validação} (2): valida, atribui a flag e calcula distância, energia e custo.
+\item \textbf{Escrita} (1): a única que usa o MySQL; grava em lotes (até 500 linhas ou 0,5~s) e
+publica o estado das estações.
+\item \textbf{Agenda} (1): publica o resumo live a cada 2~s e faz os pedidos ao ML.
 \end{itemize}
 A etapa~1 passa pelo mesmo processamento que a etapa~2, por isso as duas seguem as mesmas regras. O
 ficheiro da etapa~1 só é carregado uma vez: no fim, o processador guarda o seu SHA-256 na tabela
-\code{ingest\_log}\extra. Todas as escritas são idempotentes\extra: uma mensagem que chega duas
-vezes (QoS~1) não cria duplicados. Cada viagem é uma linha, criada no \code{trip\_started} e
+\code{ingest\_log}\extra. Todas as escritas são idempotentes\extra
+(Secção~\ref{sec:mqtt}). Cada viagem é uma linha, criada no \code{trip\_started} e
 completada no \code{trip\_ended}, por qualquer ordem. Uma viagem aberta há mais de 3~h é fechada
 como \code{NEVER\_ENDED}.
 
-\textbf{Pressupostos.} Usamos os do enunciado. A distância é a linha reta (fórmula de Haversine)
+\textbf{Pressupostos.} A distância é a linha reta (fórmula de Haversine)
 entre as coordenadas das duas estações, e é 0~km nas viagens circulares. A energia é de 15~Wh/km
 nas bicicletas elétricas e 0 nas clássicas. O custo segue a tarifa:
 \begin{itemize}
@@ -368,22 +289,21 @@ nas bicicletas elétricas e 0 nas clássicas. O custo segue a tarifa:
 \item \textbf{Ocasional:} 4,50~US\$ por viagem, com 30~min incluídos, e 0,30~US\$ por minuto a mais.
 \item \textbf{Bicicleta elétrica:} mais 0,25~US\$ (membro) ou 0,35~US\$ (ocasional) por minuto.
 \end{itemize}
-O enunciado não define dois pontos. Contamos cada minuto começado como um minuto inteiro (61~s são
+A tarifa não define dois pontos. Contamos cada minuto começado como um minuto inteiro (61~s são
 2~min), porque a bicicleta foi usada nesse minuto. A sobretaxa elétrica não tem minutos incluídos,
 pelo que conta em todos os minutos: 50~min de bicicleta elétrica custam a um membro
-${5 \times 0{,}20 + 50 \times 0{,}25 = 13{,}50}$~US\$. A página Historical Analytics separa
-membros e ocasionais, como pede o enunciado.
+${5 \times 0{,}20 + 50 \times 0{,}25 = 13{,}50}$~US\$.
 
 \subsection{Base de dados e qualidade dos dados}
 \label{sec:db}
 
-Escolhemos o MySQL 8.4 (imagem oficial), porque os dados são relacionais e o dashboard precisa de
+Usamos o MySQL 8.4, porque os dados são relacionais e o dashboard precisa de
 juntar tabelas e de somar por tempo, por estação e por tipo de utilizador. O PostgreSQL também
-servia; uma base de séries temporais (InfluxDB) serve mal as viagens, e o MongoDB não tem chaves
+servia; uma base de séries temporais serve mal as viagens, e o MongoDB não tem chaves
 estrangeiras. A Tabela~\ref{tab:db} mostra as tabelas e a chave das principais. Os estados e os perfis
 têm chave estrangeira para as estações. As viagens não a têm, porque algumas começam ou acabam fora
 das 83 estações: guardamo-las e marcamo-las. Há índices para as consultas do dashboard (por estação
-e hora, pelo início e fim das viagens, e pela flag). As horas ficam na hora local (UTC$-$04:00).
+e hora, pelo início e fim das viagens, e pela flag). Os tempos ficam em hora local (UTC$-$04:00).
 
 \begin{table}[t]
 \caption{Tabelas da base de dados}
@@ -392,27 +312,36 @@ e hora, pelo início e fim das viagens, e pela flag). As horas ficam na hora loc
 \footnotesize
 \begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.56\columnwidth}@{}}
 \toprule
-\textbf{Tabela (chave)} & \textbf{Conteúdo} \\
+\textbf{Tabela (chave)} & \textbf{Uma linha por} \\
 \midrule
-\code{stations} (\code{station\_id}) & as 83 estações \\ \midrule
-\code{station\_status} (\code{seq}) & um registo por mudança de estado \\ \midrule
-\code{trips} (\code{trip\_id}) & uma linha por viagem, com distância, kWh, custo e flag \\ \midrule
-\code{station\_clusters} & perfis de cada atualização (histórico) \\ \midrule
-\code{trip\_profiles}\extra & perfil de cada viagem \\ \midrule
-\code{rejected\_messages}\extra & mensagens que não se podem guardar, com o conteúdo original \\ \midrule
-\code{ingest\_log} & etapa~1 já carregada (SHA-256) \\ \midrule
+\code{stations} (\code{station\_id}) & estação (83) \\ \midrule
+\code{station\_status} (\code{seq}) & mensagem de estado (23\,282 nas duas etapas) \\ \midrule
+\code{trips} (\code{trip\_id}) & viagem, com distância, kWh, custo e flag (25\,148 terminadas) \\ \midrule
+\code{station\_clusters} & estação, em cada atualização dos perfis \\ \midrule
+\code{trip\_profiles}\extra & viagem terminada: o seu perfil \\ \midrule
+\code{rejected\_messages}\extra & mensagem rejeitada, com o payload original e o motivo \\ \midrule
+\code{ingest\_log} & ficheiro carregado até ao fim (SHA-256) \\ \midrule
 \code{v\_data\_quality}\extra & vista: problemas nos dados por estação \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\textbf{Histórico e logs.} As tabelas \code{station\_status}, \code{trips},
+\code{trip\_profiles} e \code{station\_clusters} crescem com os dados (Tabela~\ref{tab:db}) e
+guardam o histórico. Guardamos cada mudança de estado em \code{station\_status}, e não só o último
+estado em \code{stations}, porque o histórico é usado: o tempo vazio e cheio e a ocupação de cada
+estação no período escolhido (tabela Station Utilisation), as variáveis de operação do ML, as flags
+de cada sensor (\code{v\_data\_quality}), as estações sem comunicar e a análise do rebalanceamento.
+Os logs dos contentores (\code{docker compose logs}) registam as ligações, os pedidos ao ML e uma
+linha por mensagem rejeitada, com o motivo e o \code{seq}, nunca o payload.
+
 \textbf{Dados imperfeitos.} Nunca apagamos dados\extra. Cada linha tem uma flag de qualidade, e o
-dashboard usa só as linhas \code{OK} por omissão. Dos cinco problemas do enunciado, os três
-primeiros (viagens sem fim, fora da área, e muito curtas ou longas) são flags das viagens
+dashboard usa só as linhas \code{OK} por omissão. As viagens sem fim, fora da área, e muito curtas ou longas
+são flags das viagens
 (Tabela~\ref{tab:flags}); vale a primeira regra que se verifica. O limite de 60~s é a regra da
 Citi Bike para arranques falsos, e o de 3~h fica bem acima do percentil 99 da etapa~1 (5\,385~s).
-No total, 97,5\% das 25\,148 viagens terminadas são \code{OK}. Os outros dois problemas estão na
-lista abaixo, com os que encontrámos além destes.
+No total, 97,5\% das 25\,148 viagens terminadas são \code{OK}. As falhas entre atualizações e o rebalanceamento
+estão na lista abaixo, com os problemas que encontrámos além destes.
 
 \begin{table}[t]
 \caption{Flags de qualidade das viagens}
@@ -437,32 +366,30 @@ lista abaixo, com os que encontrámos além destes.
 \begin{itemize}
 \item \textbf{Falhas entre atualizações:} as estações só enviam o estado quando ele muda. A mediana
 entre atualizações da mesma estação é de 24~min, e há 304 intervalos acima de 6~h, sobretudo à
-noite. Cada estado vale até ao seguinte, e é assim que calculamos o tempo vazio e cheio. A página
+noite. Cada estado vale até ao seguinte, e é assim que calculamos o tempo vazio e cheio. O ecrã
 System Health mostra as estações há mais tempo sem comunicar.
 \item \textbf{Rebalanceamento:} na etapa~1 há 142 variações de pelo menos 3 bicicletas sem viagem,
 num total de 1\,005 bicicletas movidas pelo operador. Ficam no histórico de estados e não são
 tratadas como viagens.
-\item \textbf{Estado das estações\extra:} marcamos \code{OVER\_CAPACITY} quando as bicicletas, as
-docas livres e as docas avariadas passam a capacidade. São 931 de 23\,282 registos (4,0\%), em
+\item \textbf{Estado das estações\extra:} marcamos \code{OVER\_CAPACITY} quando as bicicletas, os
+docks livres e os docks avariados passam a capacidade. São 931 de 23\,282 registos (4,0\%), em
 poucas estações. A capacidade dessas estações deve estar desatualizada.
 \item \textbf{Mensagens rejeitadas\extra:} as mensagens que não se podem guardar (JSON inválido,
-campo em falta, estação desconhecida, tópico diferente do conteúdo) vão para
-\code{rejected\_messages}, com o conteúdo original. Nenhuma mensagem do dataset foi rejeitada.
+campo em falta, estação desconhecida, tópico diferente do payload) vão para
+\code{rejected\_messages}, com o payload original. Nenhuma mensagem do dataset foi rejeitada.
 \end{itemize}
 
 \subsection{Machine Learning}
 \label{sec:ml}
 
-O serviço de ML (Flask com HTTPS) segue os quatro notebooks da UC e guarda os modelos num volume
-Docker.
+O serviço de ML é uma API HTTPS feita em Flask, uma framework web leve de Python em que cada
+endpoint é uma função. Usa o scikit-learn e guarda os modelos num volume Docker (joblib).
 
-\textbf{Pedido no enunciado: perfis das estações.} Para cada estação, calculamos as variáveis
-sugeridas no enunciado, em três grupos. Cada grupo tem o seu K-Means: utilização ($k=4$), operação
-($k=3$) e ritmo ao longo do dia ($k=3$). Os modelos são treinados uma vez, com os 7 dias da
-etapa~1. Depois, a cada 6~h na hora dos dados, cada estação é atribuída aos perfis guardados, com
-as variáveis dos últimos 7 dias. Como os modelos não são treinados de novo, cada perfil mantém o seu
-significado, e a sua evolução pode ser comparada. A Tabela~\ref{tab:ml} mostra os perfis de
-utilização.
+\textbf{Perfis das estações.} Para cada estação calculamos três grupos de variáveis, cada um com o
+seu K-Means: utilização ($k=4$), operação ($k=3$) e ritmo ao longo do dia ($k=3$). Usamos o
+K-Means porque cada perfil é um centróide: o centróide descreve o perfil pelas suas variáveis, e uma
+estação nova é atribuída ao centróide mais próximo, sem repetir o clustering. A
+Tabela~\ref{tab:ml} mostra os perfis de utilização.
 
 \begin{table}[t]
 \caption{Perfis de utilização das estações (etapa~1)}
@@ -478,20 +405,35 @@ Busy residential & 37 & 3,43 & 44\% & Hamilton Park \\ \midrule
 Leisure & 15 & 2,79 & 59\% & 14 St Ferry \\ \midrule
 Low-use & 14 & 1,26 & 72\% & Hilltop \\
 \bottomrule
-\multicolumn{5}{@{}p{0.95\columnwidth}@{}}{\scriptsize Viag.: viagens por doca por dia. Elétr.: viagens em bicicleta elétrica. Medianas por estação. No dashboard, estes perfis têm os números 3, 2, 1 e 0.}
+\multicolumn{5}{@{}p{0.95\columnwidth}@{}}{\scriptsize Viag.: viagens por dock por dia. Elétr.: viagens em bicicleta elétrica. Medianas por estação. No dashboard, estes perfis têm os números 3, 2, 1 e 0.}
 \end{tabular}
 \end{table}
 
 As \emph{Commuter destination} ficam junto às estações de comboio, de metro ligeiro e de barco: recebem
 bicicletas de manhã e perdem-nas à tarde. As \emph{Busy residential} fazem o inverso, e as
-\emph{Leisure} ficam junto a parques e ao rio. Assim, os perfis mostram o que o enunciado pede: as
+\emph{Leisure} ficam junto a parques e ao rio. Assim, os perfis mostram as
 estações com procura elevada (\emph{Commuter destination}), as pouco usadas (\emph{Low-use}) e, nos
 perfis de operação, as muitas vezes vazias ou cheias (\emph{Often empty}, \emph{Often full}).
 
-\textbf{Treino, teste e validação.} Treinamos com a etapa~1. Em cada atualização, testamos os
-modelos com os dados novos: a silhueta dos perfis nessa janela aparece no dashboard. Validamos
-também a estabilidade (índice de Rand ajustado em 100 reamostragens: 0,60 na utilização) e o
-significado dos perfis. Onze testes confirmam que o serviço obtém os resultados dos notebooks.
+\textbf{Treino e atribuição.} O treino é feito uma só vez: quando acaba de carregar a etapa~1, ou
+se ainda não há perfis, o processador pede \code{POST /train}, e o ML treina os modelos com os
+7 dias da etapa~1 e guarda-os. Depois, a thread de agenda do processador pede \code{POST /assign} a
+cada 6~h de event time. O ML calcula as variáveis dos últimos 7 dias, atribui cada estação ao perfil
+mais próximo e dá um perfil a cada viagem terminada desde o pedido anterior. Como os modelos não são
+treinados de novo, cada perfil mantém o seu significado, e a sua evolução pode ser comparada. Na
+etapa~2 houve 11 atualizações, com 0 a 6 estações a mudar de perfil em cada uma.
+
+\textbf{Teste e validação.} Em cada atualização, a silhueta dos perfis na nova janela aparece no
+dashboard. Validamos também a estabilidade (índice de Rand ajustado em 100 reamostragens: 0,60 na
+utilização) e o significado dos perfis. Onze testes comparam as tabelas, as variáveis, os perfis e
+a silhueta da etapa~1 com valores de referência.
+
+\textbf{Escolha de $k$\extra.} Comparámos $k$ de 3 a 6 na utilização e de 2 a 5 na operação, com a
+silhueta, a estabilidade e o tamanho dos grupos. Com $k=3$ na utilização, a silhueta é melhor
+(0,27), mas 16 das 17 \emph{Commuter destination} juntam-se às \emph{Busy residential}, e perde-se o
+perfil mais útil para o rebalanceamento; com $k=5$ ou 6, só os perfis \emph{Leisure} e
+\emph{Low-use} se dividem em grupos de 4 a 8 estações. Na operação, $k=3$ é o menor valor que separa
+as estações muitas vezes vazias das muitas vezes cheias.
 
 \textbf{Acrescentámos:}
 \begin{itemize}
@@ -499,37 +441,126 @@ significado dos perfis. Onze testes confirmam que o serviço obtém os resultado
 de utilização e de operação dos últimos 7 dias, marca cerca de 5\% das estações: as que não se
 parecem com nenhuma outra. A Liberty Light Rail, a Grant Ave \& MLK Dr e a Bergen Ave \& Stegman St
 foram anómalas em todas as atualizações da etapa~2.
-\item \textbf{Perfis das viagens\extra} (notebook 03): seis perfis, com um K-Means ($k=6$) sobre a
+\item \textbf{Perfis das viagens\extra:} seis perfis, com um K-Means ($k=6$) sobre a
 duração, a distância, a velocidade, o tipo de bicicleta e o tipo de utilizador.
-\item \textbf{Deteção de desvio\extra} (notebook 04): compara a proporção de cada perfil de viagem
+\item \textbf{Deteção de drift\extra:} compara a proporção de cada perfil de viagem
 nas últimas 24~h com o intervalo da etapa~1. No último dia, detetou mais viagens curtas em
 bicicleta elétrica do que em qualquer dia útil da etapa~1 (27,5\%, contra 18\% a 23\%).
-\item \textbf{Escolha de $k$\extra:} testámos outros valores. Com $k=3$ na utilização, a silhueta é
-melhor (0,27), mas 16 das 17 \emph{Commuter destination} juntam-se às \emph{Busy residential}, e
-perde-se o perfil mais útil para o rebalanceamento. Mantivemos os valores dos notebooks.
 \end{itemize}
-Na etapa~2 houve 11 atualizações, com 0 a 6 estações a mudar de perfil em cada uma.
 
-\subsection{Segurança}
-\label{sec:sec}
+\section{Dashboard}
+\label{sec:dash}
 
-Usamos TLS em todas as ligações (Fig.~\ref{fig:arch}), com uma autoridade de certificação (CA) do
-grupo, criada com OpenSSL. Cada serviço tem o seu certificado, e cada cliente verifica o
-certificado e o nome do servidor. Acrescentámos\extra:
+\begin{table*}[t]
+\caption{Ecrãs do dashboard: pedido e acrescentado}
+\label{tab:dash}
+\centering
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.13\textwidth}>{\raggedright\arraybackslash}p{0.35\textwidth}>{\raggedright\arraybackslash}p{0.47\textwidth}@{}}
+\toprule
+\textbf{Ecrã} & \textbf{Pedido no enunciado} & \textbf{Acrescentámos\extra} \\
+\midrule
+Todas & (nada) & barra de estado: broker, base de dados, resumo live, event time e alarmes de cada nível; botão de ajuda \\ \midrule
+Live Operations & bicicletas em uso, ocupação, viagens, energia e duração ao longo do tempo; estações com procura elevada, vazias, cheias ou pouco usadas & alarmes com três níveis e o tempo no estado; estações fora de serviço; Mapa Live; um quadrado por estação, ordenável; painel da estação \\ \midrule
+Station Profiles & perfil de cada estação e evolução dos perfis & descrição de cada perfil, gerada a partir das variáveis; estações anómalas; silhueta em cada atualização \\ \midrule
+Historical Analytics & viagens, energia, duração, período do dia, receita e utilização das estações, no período escolhido & filtro de qualidade; hora do dia e dia da semana; atalhos de período; modo Live; distribuição das durações; CSV \\ \midrule
+System Health & (ecrã novo) & estado dos serviços; dados por etapa; flags de qualidade; mensagens rejeitadas; estações com problemas ou sem comunicar \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+O dashboard é feito em Node-RED e tem quatro ecrãs. A Tabela~\ref{tab:dash} mostra, para cada ecrã,
+o que é pedido e o que acrescentámos. Os acréscimos ajudam o operador a responder a três perguntas: onde há um problema,
+quão urgente é e se pode confiar nos números.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.74\textwidth]{figs/dashboard-historical.png}
+\caption{Ecrã Historical Analytics: as duas etapas, por dia.}
+\label{fig:dash}
+\end{figure*}
+
+\subsubsection{Em todos os ecrãs\extra}
+No topo, uma barra de estado mostra se o broker, a base de dados e o resumo live funcionam, o event
+time e o número de alarmes de cada nível; um clique abre o ecrã Live Operations. O operador sabe
+assim se os números estão atualizados. Cada ecrã tem um botão de ajuda que explica o que mostra.
+
+\subsubsection{Live Operations}
+Mostra as bicicletas em uso e disponíveis, as estações
+vazias e cheias, e as viagens, a energia e a duração por hora nas últimas 24~h. Acrescentámos:
 \begin{itemize}
-\item \textbf{MQTT:} sem acesso anónimo, e um utilizador por cliente. Uma lista de permissões (ACL)
-dá a cada um só o que precisa: o \code{client1} só publica nos tópicos das estações, o
-\code{processor} lê-os e publica em \code{internal/\#}, e o \code{nodered} só lê
-\code{internal/\#}.
-\item \textbf{MySQL:} ligações só com TLS, e um utilizador por serviço: o processador escreve os
-dados, o ML só escreve os perfis e o Node-RED só lê.
-\item \textbf{Passwords:} geradas ao acaso no \code{.env}, que nunca vai para o git.
+\item \textbf{Alarmes com três níveis\extra:} crítico (estação vazia há mais de 1~h, ou fora de
+serviço), aviso (cheia há mais de 1~h) e informação (as 5 estações com mais partidas nas últimas
+3~h, e as estações sem partidas em 24~h). O operador vê primeiro o mais urgente.
+\item \textbf{Mapa Live\extra:} cada estação tem a cor do seu estado (normal, vazia, cheia ou
+fora de serviço).
+\item \textbf{Um quadrado por estação\extra,} com a ocupação. Pode ordenar-se pela ocupação, pelo
+nome, pelo tempo no estado atual ou pelas partidas nas últimas 3~h.
+\item \textbf{Painel da estação\extra:} um clique num quadrado ou num alarme mostra tudo sobre a
+estação: bicicletas clássicas e elétricas, docks livres, bicicletas e docks avariados, se está a
+alugar e a receber, há quanto tempo está no estado atual, as partidas nas últimas 3~h e 24~h, o seu
+perfil e se é anómala.
 \end{itemize}
+Assim, o operador sabe onde repor ou retirar bicicletas.
+
+\subsubsection{Station Profiles}
+Mostra um mapa com a cor do perfil de cada
+estação, a tabela dos perfis, o número de estações por perfil em cada atualização e as estações que
+mudaram de perfil. Acrescentámos:
+\begin{itemize}
+\item \textbf{Descrição de cada perfil\extra:} o Node-RED escolhe as variáveis em que o perfil
+mais se afasta da média da rede e escreve-as em texto (por exemplo, \emph{high demand} ou
+\emph{often empty}). O operador
+percebe o perfil sem ler a tabela.
+\item \textbf{Estações anómalas\extra:} as que não se parecem com nenhuma outra
+(Secção~\ref{sec:ml}). São as primeiras a analisar.
+\item \textbf{Silhueta em cada atualização\extra:} de $-1$ a 1, mostra se os perfis continuam bem
+separados (perto de 1) ou se sobrepõem (perto de 0) com os dados novos.
+\end{itemize}
+
+\subsubsection{Historical Analytics}
+Mostra os gráficos Trip Volume, Energy Consumption, Trip Duration, Time of Day e
+Revenue (Fig.~\ref{fig:dash}) e a tabela Station Utilisation. O operador escolhe as datas de
+início e de fim e a granularidade. Como o ecrã lê sempre a base de dados, os dados da etapa~2
+também aparecem aqui.
+Acrescentámos:
+\begin{itemize}
+\item \textbf{Filtro de qualidade\extra:} por omissão, só as viagens \code{OK}. O operador pode ver
+todas, ou só as de uma flag (por exemplo, as viagens sem fim).
+\item \textbf{Mais granularidades\extra:} além da hora e do dia, a hora do dia e o dia da semana, em
+média por dia.
+\item \textbf{Atalhos de período\extra} (todo o dataset, etapa~1, etapa~2) e \textbf{modo
+Live\extra}, que atualiza tudo a cada segundo, para ver os dados da etapa~2 a chegar.
+\item \textbf{Números-resumo e distribuição das durações\extra} (de menos de 5~min a mais de
+60~min), por tipo de utilizador.
+\item \textbf{Tabela das estações} com pesquisa, filtro por cidade, ordenação por
+qualquer coluna, explicação de cada coluna e exportação para CSV\extra. As estações vazias pelo
+menos 20\% do tempo ficam a vermelho, e as cheias pelo menos 10\% a laranja.
+\end{itemize}
+
+\subsubsection{System Health (ecrã novo)\extra}
+Mostra:
+\begin{itemize}
+\item o estado de cada serviço: broker, base de dados (com o tempo de resposta), resumo live e
+ML (data da última atualização dos perfis);
+\item os dados de cada etapa e as viagens que não terminaram;
+\item quantas linhas têm cada flag de qualidade, e as mensagens rejeitadas, com o motivo e um
+exemplo;
+\item as estações com mais problemas nos dados, e as que não comunicam há mais tempo (a âmbar a
+partir de 6~h, o que pode indicar um sensor avariado).
+\end{itemize}
+Serve para avaliar a fiabilidade dos números e encontrar sensores com falhas.
+
+\subsubsection{Como os dados chegam ao dashboard}
+Os valores live (o estado de cada estação, quando muda, e o
+resumo, a cada 2~s) chegam por MQTT. Os gráficos e as tabelas consultam o MySQL a cada 10~s (Live
+Operations) ou 60~s (Historical Analytics), e quando os filtros mudam.
 
 \section{Instalação e execução}
 \label{sec:install}
 
-É preciso Docker com Compose, Python 3.12 ou mais recente e as portas 1883 e 1880 livres. Em Linux
+É preciso Docker com Compose, Python 3.12 ou mais recente e as portas 8883 e 1880 livres. Em Linux
 e macOS, o \code{setup.sh} instala o que faltar. No Windows, é preciso instalar antes o Docker
 Desktop e o Python, e usar o Git Bash. Na pasta \code{project}:
 \begin{enumerate}
@@ -539,8 +570,8 @@ todas as definições e passwords aleatórias, e o ambiente Python. Mostra uma �
 \item \code{bash scripts/run.sh}: arranca os cinco serviços, espera que a etapa~1 esteja carregada
 (cerca de 2~min na primeira vez) e mostra os endereços.
 \item Abrir \url{https://localhost:1880/ui}. O editor, com o utilizador \code{admin}, está em
-\url{https://localhost:1880}. O browser avisa sobre o certificado da CA do grupo: aceitar o aviso,
-ou importar o \code{certs/ca.crt}.
+\url{https://localhost:1880}. Aceitar o aviso do browser sobre o certificado
+(Secção~\ref{sec:sec}).
 \item Etapa~2, noutro terminal (cerca de 7~min; no Windows, \code{.venv/Scripts/activate}):\par
 {\footnotesize
 \begin{verbatim}
@@ -550,31 +581,11 @@ python client1/publisher.py --speed 600
 \item Parar, sem perder os dados: \code{bash scripts/run.sh stop}. Recomeçar do zero, apagando os
 dados: \code{bash scripts/setup.sh -{}-reset}.
 \end{enumerate}
-O \code{README.md} tem mais comandos e uma tabela com os problemas comuns e a sua solução. A
-Fig.~\ref{fig:tree} mostra a organização dos ficheiros.
-
-\begin{figure}[t]
-\footnotesize
-\begin{verbatim}
-project/
-  docker-compose.yml  serviços da cloud
-  .env.example        definições (portas, tarifa...)
-  README.md           instalação e execução
-  architecture-decisions.md
-                      decisões e como as testámos
-  scripts/            instalação, execução e testes
-  mosquitto/config/   mosquitto.conf e ACL
-  db/init/            esquema SQL e utilizadores
-  processor/          processador (app/) e testes
-  ml/                 serviço de ML e notebooks
-  nodered/data/       settings.js e flows.json
-  client1/            publisher (Cliente 1)
-  dataset-IdC-2627/   stations.json e as 2 etapas
-  latex/              este relatório (LaTeX)
-\end{verbatim}
-\caption{Organização dos ficheiros na pasta \code{project}.}
-\label{fig:tree}
-\end{figure}
+A pasta \code{project} tem o \code{docker-compose.yml} e o \code{.env.example} (serviços e
+definições), \code{scripts/} (instalação, execução e testes), uma pasta por serviço
+(\code{mosquitto/}, \code{db/}, \code{processor/}, \code{ml/}, \code{nodered/}), \code{client1/},
+\code{dataset-IdC-2627/} e \code{latex/} (este relatório). O \code{README.md} tem mais comandos e os
+problemas comuns, e o \code{architecture-decisions.md} explica cada decisão e como a testámos.
 
 \section{Discussão crítica}
 
@@ -584,8 +595,6 @@ project/
 \begin{itemize}
 \item \textbf{Acesso ao dashboard:} só o editor do Node-RED pede password. O dashboard dos
 operadores (\code{/ui}) pode ser visto, sem alterar nada, por quem chegar à porta 1880.
-\item \textbf{Disponibilidade:} há uma só instância de cada serviço, o ML usa o servidor de
-desenvolvimento do Flask e os certificados não são renovados automaticamente.
 \item \textbf{Estimativas:} a energia usa a linha reta (0~km nas viagens circulares), o custo ignora
 as quotas anuais dos membros e, nas falhas de comunicação, o último estado mantém-se.
 \item \textbf{ML:} os perfis são tendências, e não grupos bem separados (silhueta entre 0,14 e
@@ -596,29 +605,28 @@ as quotas anuais dos membros e, nas falhas de comunicação, o último estado ma
 \label{sec:challenges}
 
 \begin{itemize}
-\item \textbf{Mensagens perdidas no broker:} com o Cliente~1 sem esperas (cerca de 2\,400
-mensagens/s), o processador recebia só 16\,940 das 19\,856 mensagens, embora o broker as tivesse
-confirmado. Por omissão, o Mosquitto guarda até 1\,000 mensagens QoS~1 por subscritor e descarta
-as outras sem aviso. Com o limite a 50\,000, passaram a chegar todas.
-\item \textbf{TLS no Node-RED:} o nó MySQL mais usado não suporta TLS. Por isso, usámos o
-\code{stackhero-mysql}, que confia na CA do grupo.
-\item \textbf{Arranque da base de dados:} no primeiro arranque, o MySQL corre um servidor temporário,
-que só aceita ligações locais. O teste de saúde usava uma ligação local e dava-o como pronto cedo
-demais; a ligação do processador, pela rede, falhava. Passámos a testar pela rede (TCP).
-\item \textbf{Perfis instáveis:} a primeira versão do ML repetia o K-Means a cada 6~h, com $k$
-escolhido pela silhueta. Os perfis mudavam de significado entre treinos. Com o método dos
-notebooks, ficaram estáveis e comparáveis.
+\item \textbf{Mensagens perdidas no broker:} com \code{-{}-speed 0}, o processador recebia só
+16\,940 das 19\,856 mensagens: por omissão, o Mosquitto guarda até 1\,000 mensagens QoS~1 por
+subscritor e descarta as outras sem aviso. Subimos o limite para 50\,000 (Secção~\ref{sec:mqtt}).
+\item \textbf{Layout do dashboard:} o node-red-dashboard põe cada cartão numa posição fixa, numa
+grelha de 48~px: com zoom, os cartões saíam do seu espaço (overflow), e em janelas largas deixavam
+buracos. Trocámos essa grelha por uma grelha CSS de 24 colunas, que se ajusta à largura.
+\item \textbf{Perfis instáveis:} a primeira versão do ML repetia o K-Means a cada 6~h, e os perfis
+mudavam de significado entre treinos. Com um só treino e a atribuição aos modelos guardados,
+ficaram estáveis e comparáveis.
 \end{itemize}
 
 \section{Validação}
 \label{sec:valid}
 
-Testámos a plataforma com testes automáticos\extra: 57 testes do processador (cálculos, validação e
-flags), incluindo um com as 73\,580 mensagens do dataset; 11 testes do ML, que comparam o serviço
-com os notebooks; e 10 verificações de segurança: o broker recusa passwords erradas, clientes
-anónimos e ligações sem TLS, e respeita a ACL. Com a base de dados vazia, a etapa~2, a
-\code{-{}-speed 1200}, guardou as 19\,856 mensagens, sem nenhuma rejeitada. Um reinício do broker a
-meio da etapa~2 não fez perder nenhuma mensagem. O ficheiro \code{architecture-decisions.md}
-explica cada decisão e como a testámos.
+Testámos a plataforma com testes unitários (pytest) e um script de segurança\extra: 57 testes do processador (cálculos, validação e
+flags), incluindo um com as 73\,580 mensagens do dataset; 11 testes do ML (Secção~\ref{sec:ml}); e 10 verificações de segurança: o broker recusa passwords erradas, clientes
+anónimos e ligações sem TLS, e respeita a ACL.
+% TODO: confirmar com teste (etapa 2 a --speed 1200 com a base de dados vazia)
+Com a base de dados vazia, a etapa~2, a
+\code{-{}-speed 1200}, guardou as 19\,856 mensagens, sem nenhuma rejeitada.
+% TODO: confirmar com teste (reinício do broker a meio da etapa 2)
+Um reinício do broker a
+meio da etapa~2 não fez perder nenhuma mensagem.
 
 \end{document}

@@ -1,10 +1,10 @@
 # ==================================================================================================
 # FOURTH SERVICE - Machine Learning
-# tests/test_profiles.py: the service gives the same results as the course notebooks.
+# tests/test_profiles.py: the profiles on the offline dataset match the reference values.
 # ==================================================================================================
-"""The service reproduces the course notebooks on the offline dataset (no database needed).
+"""Profiles on the offline dataset (no database needed): tables, features, profiles, saved models.
 
-Expected values are the outputs printed in notebooks 01 to 03 (ml/notebooks/).
+Expected values are reference results measured on stage 1.
 """
 from datetime import datetime
 
@@ -16,10 +16,10 @@ from app import anomalies, data, station_profiles, trip_profiles
 from app.models import ModelStore
 
 
-# ---------------------------------------------------------------- notebook 01: tables
+# ---------------------------------------------------------------- tables
 
-def test_trips_table_matches_notebook_01(stage1):
-    """Trip counts and flags are the ones of notebook 01."""
+def test_trips_table(stage1):
+    """Trip counts and flags of stage 1."""
     t = stage1.trips
     assert len(t) == 18579
     assert int(t["flag_short"].sum()) == 356 and int(t["flag_long"].sum()) == 91
@@ -28,8 +28,8 @@ def test_trips_table_matches_notebook_01(stage1):
     assert t["distance_km"].notna().sum() == 18574          # 5 trips have no end location
 
 
-def test_status_intervals_match_notebook_01(stage1):
-    """Number of state intervals is the one of notebook 01."""
+def test_status_intervals(stage1):
+    """Number of state intervals of stage 1."""
     assert len(stage1.intervals) == 16559
     assert stage1.intervals["station_id"].nunique() == 83
 
@@ -46,10 +46,10 @@ def test_state_before_the_window_is_carried_into_it():
     assert list(iv["is_empty"]) == [True, False]
 
 
-# ---------------------------------------------------------------- notebook 02: station profiles
+# ---------------------------------------------------------------- station profiles
 
-def test_station_features_match_notebook_02(stage1_features):
-    """Station features are the ones of notebook 02."""
+def test_station_features(stage1_features):
+    """Station features of stage 1."""
     f, dep_share, arr_share = stage1_features
     assert f.loc["JC008", "turnover"] == pytest.approx(8.18, abs=0.005)
     assert f.loc["JC109", "am_balance"] == pytest.approx(0.71, abs=0.005)
@@ -62,8 +62,8 @@ def test_station_features_match_notebook_02(stage1_features):
     assert not f[station_profiles.USAGE_FEATURES + station_profiles.OPER_FEATURES].isna().any().any()
 
 
-def test_station_profiles_match_notebook_02(stage1_features, station_models):
-    """Profile sizes, known stations and silhouettes are the ones of notebook 02."""
+def test_station_profiles(stage1_features, station_models):
+    """Profile sizes, known stations and silhouettes of stage 1."""
     labels, _ = station_profiles.assign(*stage1_features, station_models)
     assert labels["usage_profile"].value_counts().to_dict() == {
         "Busy residential": 37, "Commuter destination": 17, "Leisure": 15, "Low-use": 14}
@@ -96,10 +96,10 @@ def test_station_without_trips_still_gets_a_profile(stage1_features, station_mod
     assert labels.loc["JC008", "usage_profile"] in station_profiles.ORDER["usage"]
 
 
-# ---------------------------------------------------------------- notebook 03: trip profiles
+# ---------------------------------------------------------------- trip profiles
 
-def test_trip_profiles_match_notebook_03(stage1, trip_model):
-    """Trip profile sizes are the ones of notebook 03."""
+def test_trip_profiles(stage1, trip_model):
+    """Trip profile sizes of stage 1."""
     names = trip_profiles.assign(stage1.trips, trip_model)
     assert int(names.notna().sum()) == 18132
     assert names.value_counts().to_dict() == {
@@ -109,7 +109,7 @@ def test_trip_profiles_match_notebook_03(stage1, trip_model):
     assert names[short].map(lambda v: v is None).all()   # false starts are not profiled (None: NULL in MySQL)
 
 
-# ---------------------------------------------------------------- notebook 04: saved models on new data
+# ---------------------------------------------------------------- saved models on new data
 
 def test_saved_models_reproduce_the_labels(tmp_path, stage1, stage1_features, station_models, trip_model):
     """Saved and reloaded models give the same profiles."""

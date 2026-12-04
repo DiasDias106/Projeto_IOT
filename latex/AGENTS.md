@@ -14,9 +14,11 @@ DASHBOARD.
   show that they work and to cover what the spec asks the report to describe (see below).
 - Mark every addition with `\extra` and say what it is useful for: for the operator, or for
   trusting the data. An addition without its use is not clear enough.
-- The Introdução has the table of additions (`tab:new`), dashboard first. The Dashboard subsection
-  comes right after Arquitetura and is the longest one, with the table `tab:dash` (per page: what
-  the spec asks, what we added).
+- The Introdução has the table of additions (`tab:new`), dashboard first.
+- The report follows the path of the data: Arquitetura; MQTT (from Client 1 to the database, with
+  Client 1, the topics, QoS and duplicates: one of the most important parts); Segurança, right after
+  MQTT; Processador; Base de dados; ML. The dashboard comes only after that, in its own section
+  (Dashboard), with the table `tab:dash` (per screen: what the spec asks, what we added).
 - Do not write in the report that other groups did the same thing: it is only the reason for this
   focus.
 
@@ -24,24 +26,28 @@ DASHBOARD.
 
 - The only reader is the professor. He wrote the spec, so do not present the theme: no context
   about bike-sharing, the city, the dataset or the questions of the spec. Start with what we built.
-- His English is not very good. Write simple Portuguese: short sentences, everyday words, one idea
-  per sentence, lists and tables instead of long paragraphs.
-- Use an English word only when the spec uses it (broker, dashboard, publisher, subscriber,
-  clustering, dataset, host, cloud, browser), it is shown on the dashboard or in the database
-  (flag), or it is a name (MQTT, TLS, QoS, Docker, Node-RED, K-Means, Isolation Forest). Otherwise use Portuguese: etapa (stage), reprodução (replay), variáveis (features),
-  silhueta (silhouette), desvio (drift), tarefas (threads), conteúdo (payload), hora dos dados
-  (event time), bicicleta elétrica (e-bike), ocasionais (casual users). Page and widget names of the
-  dashboard stay as they appear on screen (Live Operations, System Health).
+- He reads Portuguese well: write technical Portuguese and do not simplify it. Direct, concise,
+  simple and clear: one idea per sentence, lists and tables instead of long paragraphs, nothing
+  colloquial.
+- Use an English term when it makes the idea clearer: threads (not tarefas), payload, event time,
+  replay, drift, broker, dashboard, dataset, host, cloud, browser, flag, and names (MQTT, TLS, QoS,
+  Docker, Node-RED, K-Means, Isolation Forest). Keep Portuguese where it is just as clear: etapa
+  (stage), variáveis (features), silhueta, bicicleta elétrica, ocasionais (casual users).
+- The pages of the dashboard are ecrãs ("o ecrã System Health (ecrã novo)"). Screen and widget names
+  stay as on screen (Live Operations, System Health), and so do the live features: Mapa Live,
+  modo Live, resumo live.
+- Never write automático/automática: say what actually happens (who does it, when, with which rule).
 
 ## What the professor asks
 
-- 4 to 6 pages. The report has 6 full pages now: only about 7 lines are free at the end. Adding
+- 4 to 6 pages. The report has 6 full pages now: the last column is full. Adding
   text means cutting text elsewhere. Check the page count after every change, and where the floats
-  land: `tab:dash` is defined in the Introdução and the screenshot at the start of the Dashboard
-  subsection, so both land next to the dashboard text. A new screenshot with another aspect ratio
+  land: `tab:dash` and the screenshot are defined at the start of the Dashboard section, so both
+  land next to the dashboard text. A new screenshot with another aspect ratio
   changes the layout: rebuild and check that it still fits in 6 pages.
 - Sections, in this order: Introdução (components and features implemented and working), Solução
-  implementada (architecture, then each component: approach, logic, choices), Instalação e execução
+  implementada (architecture, then each component along the path of the data: approach, logic,
+  choices), Dashboard (its own section, after the components), Instalação e execução
   (setup, deployment and the file organisation of the `project` folder), Discussão crítica
   (limitations against the project description, main challenges), and any other content
   (here: Validação).
@@ -53,28 +59,58 @@ DASHBOARD.
 
 | Spec demand | Report |
 |---|---|
-| Report: setup, communication and logic details (section 3) | II (all), III, `tab:topics`, Fig. `fig:arch` |
-| Report: main challenges and difficulties (section 3) | IV-B `sec:challenges` |
+| Report: setup, communication and logic details (section 3) | II (all), III, IV, `tab:topics`, Fig. `fig:arch` |
+| Report: main challenges and difficulties (section 3) | V-B `sec:challenges` |
 | Report: 4 to 6 pages, scientific article template (section 3) | IEEEtran conference, 6 pages |
-| Mosquitto: install, configure, run, port 1883, reachable from the host (2) | II-C `sec:mqtt` |
-| Processor: 4 functions, data loading, DB, ML calls, dashboard updates (2) | II-E `sec:proc`, numbered (1) to (4) |
-| DB: engine choice justified, Docker install, tables, keys, integration (2) | II-F `sec:db`, `tab:db` |
-| ML: training, testing, validating; patterns and anomalies (2) | II-G `sec:ml` ("Treino, teste e validação", profiles mapped to high demand, low use, often empty or full) |
-| Dashboard technology (Node-RED suggested; justify only if different) (2) | II-B first sentence |
-| TLS on all communications (2) | II-H `sec:sec`, Fig. `fig:arch` |
-| Client 1: host or container (justify), timing, timestamps, reconnection, TLS, speed (2.1) | II-D `sec:client1` |
-| Assumptions (i) energy, (ii) tariff, (iii) user type; refinements justified (2.1) | II-E "Pressupostos" (full tariff, minute rounding, e-bike surcharge on every minute, worked example) |
-| Imperfect data: no end station, outside area, very short or long, update gaps, rebalancing (2.1) | II-F "Dados imperfeitos": the first three in `tab:flags`, the last two as bullets |
-| Stage 1 dashboard a to f, periods set in the dashboard (1) | II-B Historical Analytics (each point named after its widget) |
-| Stage 2 dashboard a to c (1) | II-B Live Operations (a, b), Station Profiles (c) |
-| Stage 2 stored in the DB and shown in the stage 1 dashboard (1) | II-B Historical Analytics, II-E |
-| Installation (asked by the authors: must be clear) | III `sec:install`, numbered steps, prerequisites per OS, stop and reset |
+| Mosquitto: install, configure, run, port 1883 (we use 8883, the MQTT over TLS port, and say why), reachable from the host (2) | II-B `sec:mqtt` |
+| Processor: 4 functions, data loading, DB, ML calls, dashboard updates (2) | II-D `sec:proc`, numbered (1) to (4) |
+| DB: engine choice justified, Docker install, tables, keys, integration (2) | II-E `sec:db`, `tab:db` |
+| ML: training, testing, validating; patterns and anomalies (2) | II-F `sec:ml` ("Treino e atribuição", "Teste e validação", profiles mapped to high demand, low use, often empty or full) |
+| Dashboard technology (Node-RED suggested; justify only if different) (2) | III `sec:dash`, first sentence |
+| TLS on all communications (2) | II-C `sec:sec`, Fig. `fig:arch` |
+| Client 1: host or container (justify), timing, timestamps, reconnection, TLS, speed (2.1) | II-B `sec:client1` (inside MQTT) |
+| Assumptions (i) energy, (ii) tariff, (iii) user type; refinements justified (2.1) | II-D "Pressupostos" (full tariff, minute rounding, e-bike surcharge on every minute, worked example) |
+| Imperfect data: no end station, outside area, very short or long, update gaps, rebalancing (2.1) | II-E "Dados imperfeitos": the first three in `tab:flags`, the last two as bullets |
+| Stage 1 dashboard a to f, periods set in the dashboard (1) | III Historical Analytics (each point named after its widget) |
+| Stage 2 dashboard a to c (1) | III Live Operations (a, b), Station Profiles (c) |
+| Stage 2 stored in the DB and shown in the stage 1 dashboard (1) | III Historical Analytics, II-D |
+| Installation (asked by the authors: must be clear) | IV `sec:install`, numbered steps, prerequisites per OS, stop and reset |
 - This is a technical report, not a research paper: no related work, no state of the art, no
   references section.
-- Work beyond the spec is marked with `\extra` (a star).
+- Do not write:
+  - which part of the spec a sentence answers ("ponto c da etapa 2", "como pede o enunciado",
+    "Pedido no enunciado: ..."): describe what the platform does;
+  - the obvious (for example, that we use the official Docker image);
+  - details that only matter for the demonstration (for example, how Client 1 times each message);
+  - InfluxDB, or the course notebooks: they were only a help, and nothing in the project refers to
+    them;
+  - availability (crash or Byzantine faults): out of the scope of this project.
+- Work beyond the spec is marked with `\extra` (a star). The star is a link to the sentence of the
+  Introdução that explains it (`\phantomsection\label{extra}`): keep that label.
+- `tab:req` gives the version of each technology (from the Dockerfiles, `docker-compose.yml` and
+  `requirements.txt`): update it when a version changes. There is one dashboard, not one per stage.
 - Submission: `IdC-2627-Project-Group15.pdf` (a copy of `main.pdf`) inside
   `IdC-2627-Project-Group15.zip` with the source. Deadline: Sunday 2026-12-06 at 23:59 (the professor postponed it; the spec PDF still says
   December 4).
+
+## What must stay clear
+
+Keep these explained when editing (each one is in the report now):
+
+- MQTT: why QoS 1 (at least once; QoS 2 would avoid duplicates with more packets), how a duplicate is
+  found (`seq`) and what the Processor does with it (UNIQUE `seq`, `INSERT ... ON DUPLICATE KEY
+  UPDATE`: not counted, not rejected; no handshake of our own), and the path of a message from
+  Client 1 to the database.
+- Processor: why several threads with queues (reception never stops), and what each thread does.
+- Database: which tables grow and by one row per what, the container logs, and why every status
+  update is kept in `station_status` (what uses the history).
+- ML: what Flask is, when the training happens and who asks for it (once, then `POST /assign` every
+  6 h of event time), what is trained once and what is only assigned, why K-Means and how k is
+  chosen.
+- Configuration: every tunable value is in `.env`.
+- Security: the group CA (`scripts/gen-certs.sh`, what it signs, why the browser warns), and why
+  Node-RED uses `stackhero-mysql` (TLS to MySQL).
+- Broker capacity: only the conclusion (the queue of 50 000 holds all of stage 2).
 
 ## Authors
 
@@ -89,7 +125,8 @@ prefix: `Tiago Freitas` and `fc67976@alunos.ciencias.ulisboa.pt`.
 - First person plural, with the accent in the past tense: usámos, implementámos, optámos,
   concluímos.
 - Concise and precise: short sentences, one idea each, no filler, no marketing words, no em dashes.
-- English terms: only the ones listed under Reader, without italics.
+- English terms: see Reader, without italics (the profile names keep `\emph`).
+- Captions of figures and tables are short: a title, not an explanation.
 - Connectives the authors use: "Porém,", "No entanto,", "Assim,", "Deste modo,", "pelo que",
   "uma vez que", "ou seja", "É de notar que".
 - Numbers: decimal comma (0,20; 72,1~s), thin space for thousands (`53\,724`), non-breaking space
