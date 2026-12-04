@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FOURTH SERVICE - Machine Learning
+# service.py: trains the profiles, assigns stations and trips to them, writes the results to MySQL.
+# ==================================================================================================
 """Training and assignment of the profiles, with the writes to MySQL.
 
 train()   fits the station and trip models on the offline dataset (stage 1, as the specification
@@ -22,10 +26,11 @@ from . import anomalies, data, station_profiles, trip_profiles
 from .models import ModelStore
 
 log = logging.getLogger(__name__)
-INSERT_BATCH = 2000
+INSERT_BATCH = 2000   # trip profiles written per INSERT
 
 
 def _round(v, digits: int = 4):
+    """Rounds a number for JSON; None and NaN become None."""
     return None if v is None or pd.isna(v) else round(float(v), digits)
 
 
@@ -48,12 +53,16 @@ def display_features(tables: data.Tables, features: pd.DataFrame) -> pd.DataFram
 
 
 class ProfileService:
+    """Trains the profile models and assigns stations and trips to them."""
     def __init__(self, store: ModelStore):
+        """Keeps the store of the saved models."""
         self.store = store
 
     # ------------------------------------------------------------ training
 
     def train(self, conn) -> dict:
+        """Fits every model on stage 1, saves them and makes the first assignment."""
+        # Training data: the whole days of stage 1
         window = data.offline_window(conn)
         if window is None:
             raise data.NotReady("the offline dataset (stage 1) is not loaded yet")
@@ -89,6 +98,7 @@ class ProfileService:
     # ------------------------------------------------------------ assignment
 
     def assign(self, conn, at: datetime | None = None) -> dict:
+        """Assigns every station and the new trips to the saved profiles, at event time `at`."""
         models = self.store.load()
         if models is None:
             log.info("no saved models: training first")
@@ -99,11 +109,13 @@ class ProfileService:
             if latest is None:
                 raise data.NotReady("no data")
             at = data.next_hour(latest)
+        # Window with the same length as the training data, ending at `at`
         w = models["usage"]["window"]
         length = datetime.fromisoformat(w["end"]) - datetime.fromisoformat(w["start"])
         window = data.Window(at - length, at)
         model_at = datetime.fromisoformat(models["usage"]["trained_at"])
 
+        # Features of the window, profile of each station, anomalous stations
         tables = data.load_tables(conn, window)
         features, dep_share, arr_share = station_profiles.station_features(tables)
         labels, silhouette = station_profiles.assign(features, dep_share, arr_share, models)
@@ -114,12 +126,14 @@ class ProfileService:
         k = len(models["usage"]["order"])
 
         def stored(sid: str) -> str:
+            """JSON with the features of one station (stored in station_clusters.features)."""
             values = {c: _round(shown.at[sid, c]) for c in shown.columns}
             values.update({c: _round(features.at[sid, c]) for c in
                            station_profiles.USAGE_FEATURES + station_profiles.OPER_FEATURES + station_profiles.REPORT_ONLY})
             values.update(anomaly_score=_round(score[sid]), is_anomaly=bool(flagged[sid]))
             return json.dumps(values)
 
+        # One row per station in station_clusters
         rows = [(sid, window.end, int(labels.at[sid, "usage_id"]), k, _round(silhouette),
                  labels.at[sid, "usage_profile"], labels.at[sid, "oper_profile"], labels.at[sid, "rhythm_profile"],
                  model_at, stored(sid)) for sid in features.index]
@@ -138,6 +152,7 @@ class ProfileService:
             cur.close()
 
         profiled = self._profile_new_trips(conn, window.end, tables.stations, models["trip"], model_at)
+        # Stations whose usage profile changed since the previous assignment
         changed = sorted(sid for sid, p in previous.items() if sid in labels.index and labels.at[sid, "usage_profile"] != p)
         return {
             "status": "assigned", "at": window.end.isoformat(), "window": window.as_dict(),
@@ -152,6 +167,7 @@ class ProfileService:
         }
 
     def _previous_profiles(self, conn, at: datetime) -> dict[str, str]:
+        """Usage profile of each station in the assignment before `at`."""
         cur = conn.cursor()
         try:
             cur.execute("SELECT station_id, profile FROM station_clusters WHERE trained_at = "
@@ -163,6 +179,7 @@ class ProfileService:
         return dict(rows)
 
     def _profile_new_trips(self, conn, until: datetime, stations: pd.DataFrame, m: dict, model_at: datetime) -> int:
+        """Gives a profile to the trips that have none yet; returns how many were written."""
         trips = data.load_unprofiled_trips(conn, until, stations)
         if trips.empty:
             return 0
@@ -171,7 +188,7 @@ class ProfileService:
                 for rid, name in zip(trips["ride_id"], names)]
         cur = conn.cursor()
         try:
-            for i in range(0, len(rows), INSERT_BATCH):
+            for i in range(0, len(rows), INSERT_BATCH):   # in batches: thousands of trips on the first run
                 cur.executemany("INSERT INTO trip_profiles (trip_id, profile_id, profile, model_at) "
                                 "VALUES (%s, %s, %s, %s)", rows[i:i + INSERT_BATCH])
             conn.commit()
@@ -197,6 +214,7 @@ class ProfileService:
         total = sum(counts.values())
         if not total:
             return {}
+        # Compare with the training days of the same type (weekday or weekend)
         day_type = "weekend" if (at - timedelta(hours=12)).weekday() >= 5 else "weekday"
         normal = m.get("daily_share_range", {}).get(day_type, {})
         out = {}
@@ -209,6 +227,7 @@ class ProfileService:
     # ------------------------------------------------------------ queries
 
     def latest(self, conn) -> list[dict]:
+        """Every station with its profiles from the newest assignment."""
         cur = conn.cursor(dictionary=True)
         try:
             cur.execute("SELECT c.station_id, s.name, s.lat, s.lon, c.cluster, c.profile, c.oper_profile, "
@@ -219,7 +238,7 @@ class ProfileService:
             conn.commit()
         finally:
             cur.close()
-        for r in rows:
+        for r in rows:   # dates and the features column as JSON-friendly values
             for col in ("trained_at", "model_at"):
                 r[col] = r[col].isoformat() if r[col] else None
             if isinstance(r["features"], (str, bytes)):

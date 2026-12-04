@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FOURTH SERVICE - Machine Learning
+# Dockerfile: image of the ML service (Flask over HTTPS)
+# ==================================================================================================
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \

@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FOURTH SERVICE - Machine Learning
+# tools/k_choice.py: compares values of k for the station profiles (run by hand, not by the service).
+# ==================================================================================================
 """Choice of k for the station profiles: other values of k on the stage 1 data (notebook 02 parameters).
 
 For each k it prints the silhouette, the bootstrap stability (adjusted Rand index, 100 resamples) and
@@ -33,6 +37,7 @@ KS = {"usage": range(3, 7), "oper": range(2, 6)}
 
 
 def read_stage1(stations: pd.DataFrame) -> data.Tables:
+    """Reads the stage 1 file directly (no database) into the notebook tables."""
     events = pd.read_json(DATASET / "stage1_offline.jsonl", lines=True, dtype=False, convert_dates=False)
     trips = events[events["type"] == "trip_ended"].rename(columns={"ride_id": "trip_id"})[list(data.TRIP_COLUMNS)]
     for col in ("started_at", "ended_at"):
@@ -43,6 +48,7 @@ def read_stage1(stations: pd.DataFrame) -> data.Tables:
 
 
 def scaled(features: pd.DataFrame, columns: list[str]) -> np.ndarray:
+    """Scaled feature matrix, prepared as in station_profiles (medians, log1p, standard scaler)."""
     x = features[columns].astype(float)
     x = x.fillna(x.median())
     logs = [c for c in sp.LOG_FEATURES if c in columns]
@@ -51,6 +57,7 @@ def scaled(features: pd.DataFrame, columns: list[str]) -> np.ndarray:
 
 
 def main() -> None:
+    """Prints silhouette, stability and cluster sizes for each k."""
     stations = pd.DataFrame(json.load(open(DATASET / "stations.json"))).set_index("station_id").sort_index()
     features, _, _ = sp.station_features(read_stage1(stations))
     for kind, columns in (("usage", sp.USAGE_FEATURES), ("oper", sp.OPER_FEATURES)):

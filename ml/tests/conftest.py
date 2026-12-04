@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FOURTH SERVICE - Machine Learning
+# tests/conftest.py: shared test data (the dataset files, no database).
+# ==================================================================================================
 """Fixtures: the offline dataset read from the JSON files, in the shape the database returns.
 
 Run from ml/:  python -m pytest -q
@@ -43,12 +47,14 @@ def read_stage(path: Path):
 
 @pytest.fixture(scope="session")
 def stations() -> pd.DataFrame:
+    """The 83 stations from stations.json."""
     st = pd.DataFrame(json.load(open(DATASET / "stations.json")))
     return st.set_index("station_id")[["name", "city", "lat", "lon", "capacity"]].sort_index()
 
 
 @pytest.fixture(scope="session")
 def stage1(stations) -> data.Tables:
+    """The stage 1 tables for the 7 days of the offline dataset."""
     trips, status = read_stage(DATASET / "stage1_offline.jsonl")
     return data.Tables(stations, data.prepare_trips(trips, stations),
                        data.prepare_intervals(status, STAGE1_WINDOW), STAGE1_WINDOW)
@@ -56,14 +62,17 @@ def stage1(stations) -> data.Tables:
 
 @pytest.fixture(scope="session")
 def stage1_features(stage1):
+    """Station features of stage 1."""
     return station_profiles.station_features(stage1)
 
 
 @pytest.fixture(scope="session")
 def station_models(stage1_features):
+    """Station models fitted on stage 1 (fewer bootstrap samples, faster)."""
     return station_profiles.fit(*stage1_features, stability_boots=20)
 
 
 @pytest.fixture(scope="session")
 def trip_model(stage1):
+    """Trip model fitted on stage 1."""
     return trip_profiles.fit(stage1.trips)

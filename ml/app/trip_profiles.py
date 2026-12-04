@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FOURTH SERVICE - Machine Learning
+# trip_profiles.py: trip profiles with K-Means on mixed features (notebook 03).
+# ==================================================================================================
 """Trip profiles (notebook 03).
 
 K-Means on mixed features: log duration, log(1 + distance) and speed (capped at 30 km/h), all
@@ -30,10 +34,12 @@ ORDER = ["Short classic hop", "Classic ride", "Short e-bike hop", "E-bike ride",
 
 
 def keep(trips: pd.DataFrame) -> pd.Series:
+    """True for the trips that get a profile (not too short, not too long, with a distance)."""
     return ~trips["flag_short"].astype(bool) & ~trips["flag_long"].astype(bool) & trips["distance_km"].notna()
 
 
 def numeric(trips: pd.DataFrame) -> pd.DataFrame:
+    """The three numeric features of each trip."""
     return pd.DataFrame({
         "log_duration": np.log(trips["duration_min"].astype(float)),
         "log_distance": np.log1p(trips["distance_km"].astype(float)),
@@ -42,11 +48,13 @@ def numeric(trips: pd.DataFrame) -> pd.DataFrame:
 
 
 def matrix(trips: pd.DataFrame, m: dict) -> np.ndarray:
+    """Model input: the scaled numeric features plus the weighted yes/no features."""
     binary = trips[m["bin_features"]].astype(float).to_numpy()
     return np.hstack([m["scaler"].transform(numeric(trips)), m["weight"] * binary])
 
 
 def profile_table(trips: pd.DataFrame, by) -> pd.DataFrame:
+    """Medians and shares of each group of trips (used to name the clusters)."""
     t = trips.assign(peak_hour=trips["hour"].isin(PEAK_HOURS) & ~trips["is_weekend"].astype(bool),
                      round_trip=trips["round_trip"].astype(bool))
     return t.groupby(by).agg(
@@ -84,6 +92,7 @@ def daily_share_range(trips: pd.DataFrame, profiles: pd.Series) -> dict:
 
 
 def fit(trips: pd.DataFrame) -> dict:
+    """Fits the trip model on the stage 1 trips and names its clusters."""
     t = trips[keep(trips)]
     if len(t) < 10 * K_TRIPS:
         raise NotReady("not enough trips to cluster")
@@ -92,6 +101,7 @@ def fit(trips: pd.DataFrame) -> dict:
     z = matrix(t, m)
     km = KMeans(n_clusters=K_TRIPS, n_init=N_INIT, random_state=SEED).fit(z)
     names = name_trip_clusters(profile_table(t, km.labels_))
+    # Silhouette on a random sample of trips (much faster, nearly the same value)
     sample = np.random.default_rng(SEED).choice(len(t), size=min(SILHOUETTE_SAMPLE, len(t)), replace=False)
     profiles = pd.Series(km.labels_, index=t.index).map(names)
     m.update(model=km, names=names, trips=int(len(t)),

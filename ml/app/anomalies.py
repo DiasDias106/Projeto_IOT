@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FOURTH SERVICE - Machine Learning
+# anomalies.py: flags the stations that behave unlike the others (Isolation Forest).
+# ==================================================================================================
 """Anomalous stations (an addition to the notebooks).
 
 Isolation Forest on the usage and operation features of the current window, scaled with the saved
@@ -18,5 +22,6 @@ N_ESTIMATORS = 300
 def detect(z: np.ndarray, index: pd.Index) -> tuple[pd.Series, pd.Series]:
     """(anomaly score per station, higher = more unusual; True for the flagged stations)."""
     forest = IsolationForest(n_estimators=N_ESTIMATORS, contamination=ANOMALY_SHARE, random_state=SEED).fit(z)
+    # score_samples is lower for unusual stations, so it is negated; predict() gives -1 for the flagged ones
     return (pd.Series(-forest.score_samples(z), index=index),
             pd.Series(forest.predict(z) == -1, index=index))

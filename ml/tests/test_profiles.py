@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FOURTH SERVICE - Machine Learning
+# tests/test_profiles.py: the service gives the same results as the course notebooks.
+# ==================================================================================================
 """The service reproduces the course notebooks on the offline dataset (no database needed).
 
 Expected values are the outputs printed in notebooks 01 to 03 (ml/notebooks/).
@@ -15,6 +19,7 @@ from app.models import ModelStore
 # ---------------------------------------------------------------- notebook 01: tables
 
 def test_trips_table_matches_notebook_01(stage1):
+    """Trip counts and flags are the ones of notebook 01."""
     t = stage1.trips
     assert len(t) == 18579
     assert int(t["flag_short"].sum()) == 356 and int(t["flag_long"].sum()) == 91
@@ -24,11 +29,13 @@ def test_trips_table_matches_notebook_01(stage1):
 
 
 def test_status_intervals_match_notebook_01(stage1):
+    """Number of state intervals is the one of notebook 01."""
     assert len(stage1.intervals) == 16559
     assert stage1.intervals["station_id"].nunique() == 83
 
 
 def test_state_before_the_window_is_carried_into_it():
+    """A station keeps the state it had before the window starts."""
     status = pd.DataFrame({"seq": [1, 2], "station_id": ["A", "A"],
                            "ts": [datetime(2024, 3, 1, 10), datetime(2024, 3, 2, 6)],
                            "num_bikes_available": [0, 5], "num_ebikes_available": [0, 1], "num_bikes_disabled": [0, 0],
@@ -42,6 +49,7 @@ def test_state_before_the_window_is_carried_into_it():
 # ---------------------------------------------------------------- notebook 02: station profiles
 
 def test_station_features_match_notebook_02(stage1_features):
+    """Station features are the ones of notebook 02."""
     f, dep_share, arr_share = stage1_features
     assert f.loc["JC008", "turnover"] == pytest.approx(8.18, abs=0.005)
     assert f.loc["JC109", "am_balance"] == pytest.approx(0.71, abs=0.005)
@@ -55,6 +63,7 @@ def test_station_features_match_notebook_02(stage1_features):
 
 
 def test_station_profiles_match_notebook_02(stage1_features, station_models):
+    """Profile sizes, known stations and silhouettes are the ones of notebook 02."""
     labels, _ = station_profiles.assign(*stage1_features, station_models)
     assert labels["usage_profile"].value_counts().to_dict() == {
         "Busy residential": 37, "Commuter destination": 17, "Leisure": 15, "Low-use": 14}
@@ -71,6 +80,7 @@ def test_station_profiles_match_notebook_02(stage1_features, station_models):
 
 
 def test_profile_ids_follow_turnover(stage1_features, station_models):
+    """Usage profile ids go from the least to the most used."""
     f = stage1_features[0]
     labels, _ = station_profiles.assign(*stage1_features, station_models)
     turnover = f.groupby(labels["usage_id"])["turnover"].median()
@@ -78,6 +88,7 @@ def test_profile_ids_follow_turnover(stage1_features, station_models):
 
 
 def test_station_without_trips_still_gets_a_profile(stage1_features, station_models):
+    """Missing features are filled, so every station gets a profile."""
     f, dep_share, arr_share = (x.copy() for x in stage1_features)
     f.loc["JC008", station_profiles.USAGE_FEATURES] = np.nan
     dep_share.loc["JC008"] = 1 / 24
@@ -88,6 +99,7 @@ def test_station_without_trips_still_gets_a_profile(stage1_features, station_mod
 # ---------------------------------------------------------------- notebook 03: trip profiles
 
 def test_trip_profiles_match_notebook_03(stage1, trip_model):
+    """Trip profile sizes are the ones of notebook 03."""
     names = trip_profiles.assign(stage1.trips, trip_model)
     assert int(names.notna().sum()) == 18132
     assert names.value_counts().to_dict() == {
@@ -100,6 +112,7 @@ def test_trip_profiles_match_notebook_03(stage1, trip_model):
 # ---------------------------------------------------------------- notebook 04: saved models on new data
 
 def test_saved_models_reproduce_the_labels(tmp_path, stage1, stage1_features, station_models, trip_model):
+    """Saved and reloaded models give the same profiles."""
     store = ModelStore(str(tmp_path))
     store.save({**station_models, "trip": trip_model}, {"trained_at": "2024-03-20T00:00:00"})
     loaded = store.load()
@@ -130,6 +143,7 @@ def test_stage2_window_gets_profiles(stations, station_models, trip_model):
 # ---------------------------------------------------------------- anomalies
 
 def test_extreme_station_is_flagged_as_anomaly(stage1_features, station_models):
+    """A station with extreme values is flagged, and few stations are."""
     f = stage1_features[0].copy()
     f.loc["JC008", ["turnover", "net_flow", "empty_share"]] = [40.0, 0.9, 0.9]
     z = np.hstack([station_profiles.matrix(f, station_models["usage"]), station_profiles.matrix(f, station_models["oper"])])

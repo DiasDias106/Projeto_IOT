@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FOURTH SERVICE - Machine Learning
+# data.py: reads the stations, trips and station states of a time window from MySQL (notebook 01).
+# ==================================================================================================
 """Data preparation (notebook 01): the tables the profiles are built from.
 
 The tables have the same columns as the CSV files of notebook 01, but they are read from MySQL and
@@ -42,19 +46,23 @@ TRIP_COLUMNS = ("trip_id", "rideable_type", "member_casual", "started_at", "ende
 
 @dataclass(frozen=True)
 class Window:
+    """Time window [start, end) of event time."""
     start: datetime
     end: datetime
 
     @property
     def days(self) -> float:
+        """Length of the window in days."""
         return (self.end - self.start).total_seconds() / 86400
 
     def as_dict(self) -> dict:
+        """Start and end as ISO text, for JSON."""
         return {"start": self.start.isoformat(), "end": self.end.isoformat()}
 
 
 @dataclass
 class Tables:
+    """The three tables of one window (stations, trips, state intervals)."""
     stations: pd.DataFrame
     trips: pd.DataFrame
     intervals: pd.DataFrame
@@ -62,6 +70,7 @@ class Tables:
 
 
 def floor_day(t: datetime) -> datetime:
+    """Midnight at the start of the day of t."""
     return t.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
@@ -86,6 +95,7 @@ def prepare_trips(raw: pd.DataFrame, stations: pd.DataFrame) -> pd.DataFrame:
     for col in ("start_lat", "start_lng", "end_lat", "end_lng"):
         t[col] = pd.to_numeric(t[col], errors="coerce")
 
+    # Flags of notebook 01: start and end inside the network, round trip
     in_network = set(stations.index)
     t["start_in_network"] = t["start_station_id"].isin(in_network)
     t["end_in_network"] = t["end_station_id"].isin(in_network)
@@ -101,10 +111,12 @@ def prepare_trips(raw: pd.DataFrame, stations: pd.DataFrame) -> pd.DataFrame:
     t["speed_kmh"] = t["distance_km"] / (t["duration_s"] / 3600)
     t.loc[t["duration_s"] <= 0, "speed_kmh"] = np.nan
 
+    # Energy: only e-bikes use a battery (Wh per km from .env)
     t["is_ebike"] = (t["bike_type"] == "electric_bike").astype(int)
     t["is_member"] = (t["user_type"] == "member").astype(int)
     t["energy_wh"] = EBIKE_WH_PER_KM * t["distance_km"] * t["is_ebike"]
 
+    # Time features and the outlier flags (too short, too long)
     t["hour"] = t["started_at"].dt.hour
     t["is_weekend"] = t["started_at"].dt.dayofweek >= 5
     t["end_hour"] = t["ended_at"].dt.hour
@@ -124,6 +136,7 @@ def prepare_intervals(status: pd.DataFrame, window: Window) -> pd.DataFrame:
     for col in STATUS_COLUMNS.values():
         iv[col] = iv[col].astype(int)
 
+    # Each state lasts until the next row of the same station; then cut to the window
     iv["end"] = iv.groupby("station_id")["start"].shift(-1).fillna(pd.Timestamp(window.end))
     iv["start"] = iv["start"].clip(lower=pd.Timestamp(window.start))
     iv["end"] = iv["end"].clip(upper=pd.Timestamp(window.end))
@@ -139,6 +152,7 @@ def prepare_intervals(status: pd.DataFrame, window: Window) -> pd.DataFrame:
 # ---------------------------------------------------------------- MySQL
 
 def _read(conn, sql: str, params: tuple = ()) -> pd.DataFrame:
+    """Runs a SELECT and returns the rows as a DataFrame."""
     cur = conn.cursor()
     try:
         cur.execute(sql, params)
@@ -149,15 +163,18 @@ def _read(conn, sql: str, params: tuple = ()) -> pd.DataFrame:
 
 
 def load_stations(conn) -> pd.DataFrame:
+    """The stations table, indexed by station_id."""
     st = _read(conn, "SELECT station_id, name, city, lat, lon, capacity FROM stations ORDER BY station_id")
     return st.set_index("station_id").astype({"lat": float, "lon": float, "capacity": int})
 
 
 def load_tables(conn, window: Window) -> Tables:
+    """Stations, trips and state intervals of one window, read from MySQL."""
     stations = load_stations(conn)
     raw = _read(conn, f"SELECT {', '.join(TRIP_COLUMNS)} FROM trips "
                       "WHERE ended_at >= %s AND ended_at < %s AND duration_s IS NOT NULL",
                 (window.start, window.end))
+    # Status rows in the window, plus the last row before it of each station (its state at the start)
     cols = "seq, station_id, ts, " + ", ".join(STATUS_COLUMNS)
     status = _read(conn, f"SELECT {cols} FROM station_status WHERE ts >= %s AND ts < %s "
                          f"UNION ALL "
@@ -186,12 +203,13 @@ def offline_window(conn) -> Window | None:
 
 
 def latest_event_time(conn) -> datetime | None:
+    """Newest event time in the database (None when it is empty)."""
     row = _read(conn, "SELECT GREATEST(COALESCE((SELECT MAX(ts) FROM station_status), '1970-01-01'), "
                       "COALESCE((SELECT MAX(ended_at) FROM trips), '1970-01-01'), "
                       "COALESCE((SELECT MAX(started_at) FROM trips), '1970-01-01')) AS t").iloc[0]
     conn.commit()
     t = pd.Timestamp(row["t"])
-    return None if t.year == 1970 else t.to_pydatetime()
+    return None if t.year == 1970 else t.to_pydatetime()   # 1970: no rows at all
 
 
 def load_unprofiled_trips(conn, until: datetime, stations: pd.DataFrame) -> pd.DataFrame:

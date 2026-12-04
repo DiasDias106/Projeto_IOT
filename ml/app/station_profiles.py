@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FOURTH SERVICE - Machine Learning
+# station_profiles.py: station profiles with K-Means (usage, operation, weekday rhythm), notebook 02.
+# ==================================================================================================
 """Station profiles (notebook 02).
 
 Three clusterings of the stations, each answering its own question with its own features:
@@ -22,8 +26,8 @@ from sklearn.preprocessing import StandardScaler
 
 from .data import NotReady, Tables
 
-SEED = 42
-N_INIT = 50
+SEED = 42     # fixed seed: the same profiles on every run
+N_INIT = 50   # K-Means restarts
 USAGE_FEATURES = ["turnover", "net_flow", "am_balance", "pm_balance", "weekend_share",
                   "med_duration", "med_distance", "ebike_share", "casual_share", "round_share"]
 OPER_FEATURES = ["occupancy", "empty_share", "full_share", "bikes_disabled", "energy_wh_day"]
@@ -53,6 +57,7 @@ def _peak_balance(dep: pd.DataFrame, arr: pd.DataFrame, index: pd.Index, hours: 
 
 
 def usage_features(trips: pd.DataFrame, stations: pd.DataFrame, days: float) -> pd.DataFrame:
+    """Usage features of each station: how much and how it is used."""
     dep = trips[trips["start_in_network"]]
     arr = trips[trips["end_in_network"]]
     u = pd.DataFrame(index=stations.index)
@@ -83,6 +88,7 @@ def _time_weighted_mean(iv: pd.DataFrame, col: str) -> pd.Series:
 
 def operation_features(intervals: pd.DataFrame, trips: pd.DataFrame, stations: pd.DataFrame,
                        days: float) -> pd.DataFrame:
+    """Operation features of each station: time-weighted state, disabled bikes, energy."""
     o = pd.DataFrame(index=stations.index)
     for col, name in (("occupancy", "occupancy"), ("is_empty", "empty_share"), ("is_full", "full_share"),
                       ("bikes_disabled", "bikes_disabled"), ("docks_disabled", "docks_disabled")):
@@ -94,6 +100,7 @@ def operation_features(intervals: pd.DataFrame, trips: pd.DataFrame, stations: p
 
 
 def _hour_counts(df: pd.DataFrame, station_col: str, hour_col: str, index: pd.Index) -> pd.DataFrame:
+    """Trips per station and hour of the day (24 columns)."""
     counts = df.groupby([station_col, hour_col]).size()
     table = counts.unstack(fill_value=0) if len(counts) else pd.DataFrame(index=index)
     return table.reindex(index=index, columns=HOURS, fill_value=0)
@@ -149,6 +156,7 @@ def name_oper_clusters(prof: pd.DataFrame) -> dict[int, str]:
 
 
 def name_rhythm_clusters(dep_share: pd.DataFrame, arr_share: pd.DataFrame, labels) -> dict[int, str]:
+    """Names the rhythm clusters by their share of morning departures and arrivals."""
     am = list(AM_PEAK)
     prof = pd.DataFrame({"am_dep": dep_share[am].sum(axis=1), "am_arr": arr_share[am].sum(axis=1)}).groupby(
         np.asarray(labels)).mean()
@@ -168,7 +176,7 @@ def bootstrap_stability(z: np.ndarray, k: int, n_boot: int = 100, seed: int = SE
     reference = KMeans(n_clusters=k, n_init=N_INIT, random_state=seed).fit_predict(z)
     scores = []
     for b in range(n_boot):
-        sample = rng.choice(len(z), size=len(z), replace=True)
+        sample = rng.choice(len(z), size=len(z), replace=True)   # stations drawn with replacement
         model = KMeans(n_clusters=k, n_init=10, random_state=b).fit(z[sample])
         scores.append(adjusted_rand_score(reference, model.predict(z)))
     return float(np.mean(scores))
@@ -183,11 +191,12 @@ def matrix(features: pd.DataFrame, m: dict) -> np.ndarray:
 
 
 def _fit_scaled(features: pd.DataFrame, columns: list[str], kind: str, stability_boots: int) -> dict:
+    """Fits one scaled K-Means model (usage or operation) and names its clusters."""
     x = features[columns].astype(float)
     medians = x.median()
     x = x.fillna(medians)
     logs = [c for c in LOG_FEATURES if c in columns]
-    x[logs] = np.log1p(x[logs])
+    x[logs] = np.log1p(x[logs])   # skewed features
     scaler = StandardScaler().fit(x)
     z = scaler.transform(x)
     km = KMeans(n_clusters=K[kind], n_init=N_INIT, random_state=SEED).fit(z)
@@ -230,6 +239,7 @@ def assign(features: pd.DataFrame, dep_share: pd.DataFrame, arr_share: pd.DataFr
         labels = m["model"].predict(z)
         out[f"{kind}_profile"] = [m["names"][int(c)] for c in labels]
         out[f"{kind}_id"] = [m["order"].index(m["names"][int(c)]) for c in labels]
+    # The silhouette needs at least 2 profiles in use and fewer profiles than stations
     used = np.unique(out["usage_id"])
     silhouette = float(silhouette_score(z_usage, out["usage_id"])) if 1 < len(used) < len(out) else None
     return out, silhouette

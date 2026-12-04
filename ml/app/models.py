@@ -1,3 +1,7 @@
+# ==================================================================================================
+# FOURTH SERVICE - Machine Learning
+# models.py: saves and loads the trained models (joblib files in the ml_models volume).
+# ==================================================================================================
 """Saved models (joblib), one file per model as in the notebooks' models/ folder.
 
 Each file holds a dict with the features, the fitted scaler and K-Means model, the cluster names and
@@ -19,18 +23,23 @@ FILES = {
 
 
 class ModelStore:
+    """Saves and loads the model files, with a cache in memory."""
     def __init__(self, directory: str):
+        """Folder of the model files; nothing is loaded yet."""
         self.directory = directory
         self._cache: tuple[tuple, dict] | None = None
         self._lock = threading.Lock()
 
     def _path(self, kind: str) -> str:
+        """Path of the file of one model."""
         return os.path.join(self.directory, FILES[kind])
 
     def save(self, models: dict[str, dict], meta: dict) -> None:
+        """Writes every model to its file."""
         os.makedirs(self.directory, exist_ok=True)
         with self._lock:
             for kind in FILES:
+                # Write a .tmp file and rename it: a crash never leaves half a file
                 tmp = self._path(kind) + ".tmp"
                 joblib.dump({**models[kind], **meta}, tmp)
                 os.replace(tmp, self._path(kind))
@@ -41,13 +50,14 @@ class ModelStore:
         paths = [self._path(k) for k in FILES]
         if not all(os.path.exists(p) for p in paths):
             return None
-        stamp = tuple(os.stat(p).st_mtime_ns for p in paths)
+        stamp = tuple(os.stat(p).st_mtime_ns for p in paths)   # modification times: reload only after a change
         with self._lock:
             if self._cache is None or self._cache[0] != stamp:
                 self._cache = (stamp, {k: joblib.load(self._path(k)) for k in FILES})
             return self._cache[1]
 
     def describe(self) -> dict:
+        """Summary of the saved models, for GET /models."""
         models = self.load()
         if models is None:
             return {"trained": False}
