@@ -68,8 +68,9 @@ def stage1_features(stage1):
 
 @pytest.fixture(scope="session")
 def station_models(stage1_features):
-    """Station models fitted on stage 1 (fewer bootstrap samples, faster)."""
-    return station_profiles.fit(*stage1_features, stability_boots=20)
+    """Station models fitted on stage 1, with as many bootstrap samples as the service (the
+    stability decides which k are valid)."""
+    return station_profiles.fit(*stage1_features)
 
 
 @pytest.fixture(scope="session")

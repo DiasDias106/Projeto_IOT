@@ -7,30 +7,34 @@
 K-Means on mixed features: log duration, log(1 + distance) and speed (capped at 30 km/h), all
 standardised, plus four yes/no features (e-bike, member, round trip, weekend) multiplied by a
 weight. With weight 1 bike type and round trips shape the clusters while duration, distance and
-speed still matter; k = 6 (notebook 03, sections 3.2 and 3.3). Clusters are named with rules on
-their profile. Trips under 1 min, over 3 h or without a distance are not profiled (notebook 03,
-section 1).
+speed still matter. The number of profiles k is chosen from the data (choose_k.py), and each
+profile is named from the features where it differs most from all the trips (names.py). Trips
+under 1 min, over 3 h or without a distance are not profiled.
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
 
+from . import choose_k, names as naming
 from .data import NotReady
 
 SEED = 42
 N_INIT = 10
-K_TRIPS = 6
+STABILITY_BOOTS = 20       # bootstrap samples per k
 WEIGHT = 1.0
 SPEED_CAP_KMH = 30          # higher straight-line speeds are data errors
-SILHOUETTE_SAMPLE = 4000    # silhouette is slow on 18,000 points
+SAMPLE = 4000               # silhouette and stability on a sample: slow on 18,000 points
 NUM_FEATURES = ["log_duration", "log_distance", "speed"]
 BIN_FEATURES = ["is_ebike", "is_member", "round_trip", "is_weekend"]
 PEAK_HOURS = [7, 8, 9, 16, 17, 18, 19]
-ORDER = ["Short classic hop", "Classic ride", "Short e-bike hop", "E-bike ride", "Long, slow ride", "Loop / round trip"]
+# Phrases that name a profile when a feature is high or low (names.py); profile ids follow the median duration
+PHRASES = {"log_duration": ("long trips", "short trips"), "log_distance": ("long distances", "short distances"),
+           "speed": ("fast trips", "slow trips"), "is_ebike": ("e-bikes", "classic bikes"),
+           "is_member": ("members", "casual users"), "round_trip": ("round trips", "one-way trips"),
+           "is_weekend": ("weekend trips", "weekday trips")}
+NEUTRAL = "typical trips"
 
 
 def keep(trips: pd.DataFrame) -> pd.Series:
@@ -63,21 +67,12 @@ def profile_table(trips: pd.DataFrame, by) -> pd.DataFrame:
         round_share=("round_trip", "mean"), weekend_share=("is_weekend", "mean"), peak_share=("peak_hour", "mean"))
 
 
-def name_trip_clusters(p: pd.DataFrame) -> dict[int, str]:
-    """1. highest round-trip share: loop; 2. longest median duration: long, slow ride; 3. the other
-    four split into two classic and two e-bike clusters; in each pair the shorter distance is the hop."""
-    names, left = {}, list(p.index)
-    c = p.loc[left, "round_share"].idxmax(); names[int(c)] = "Loop / round trip"; left.remove(c)
-    c = p.loc[left, "median_min"].idxmax(); names[int(c)] = "Long, slow ride"; left.remove(c)
-    by_ebike = p.loc[left, "ebike_share"].sort_values()
-    for pair, bike in [(list(by_ebike.index[:2]), "classic"), (list(by_ebike.index[2:]), "e-bike")]:
-        short, long_ = p.loc[pair, "median_km"].sort_values().index
-        names[int(short)] = f"Short {bike} hop"
-        names[int(long_)] = f"{bike.capitalize()} ride"
-    return names
+def description(trips: pd.DataFrame) -> pd.DataFrame:
+    """The features that name the trip profiles: the three numeric ones and the yes/no ones."""
+    return numeric(trips).join(trips[BIN_FEATURES].astype(float))
 
 
-def daily_share_range(trips: pd.DataFrame, profiles: pd.Series) -> dict:
+def daily_share_range(trips: pd.DataFrame, profiles: pd.Series, order: list[str]) -> dict:
     """Range of the daily share of each profile, separately for weekdays and weekends: the normal
     range against which new days are compared (notebook 04, section 6)."""
     t = pd.DataFrame({"day": trips["started_at"].dt.date, "weekend": trips["is_weekend"].astype(bool),
@@ -86,27 +81,27 @@ def daily_share_range(trips: pd.DataFrame, profiles: pd.Series) -> dict:
     for day_type, part in (("weekday", t[~t["weekend"]]), ("weekend", t[t["weekend"]])):
         if part.empty:
             continue
-        daily = pd.crosstab(part["day"], part["profile"], normalize="index").reindex(columns=ORDER, fill_value=0)
-        out[day_type] = {p: [round(float(daily[p].min()), 4), round(float(daily[p].max()), 4)] for p in ORDER}
+        daily = pd.crosstab(part["day"], part["profile"], normalize="index").reindex(columns=order, fill_value=0)
+        out[day_type] = {p: [round(float(daily[p].min()), 4), round(float(daily[p].max()), 4)] for p in order}
     return out
 
 
-def fit(trips: pd.DataFrame) -> dict:
-    """Fits the trip model on the stage 1 trips and names its clusters."""
+def fit(trips: pd.DataFrame, stability_boots: int = STABILITY_BOOTS) -> dict:
+    """Fits the trip model on the stage 1 trips, with k chosen from the data, and names its clusters."""
     t = trips[keep(trips)]
-    if len(t) < 10 * K_TRIPS:
+    if len(t) < 10 * choose_k.K_MAX:
         raise NotReady("not enough trips to cluster")
     m = {"kind": "trip", "num_features": NUM_FEATURES, "bin_features": BIN_FEATURES, "weight": WEIGHT,
-         "scaler": StandardScaler().fit(numeric(t)), "order": ORDER}
+         "scaler": StandardScaler().fit(numeric(t))}
     z = matrix(t, m)
-    km = KMeans(n_clusters=K_TRIPS, n_init=N_INIT, random_state=SEED).fit(z)
-    names = name_trip_clusters(profile_table(t, km.labels_))
-    # Silhouette on a random sample of trips (much faster, nearly the same value)
-    sample = np.random.default_rng(SEED).choice(len(t), size=min(SILHOUETTE_SAMPLE, len(t)), replace=False)
+    # Silhouette and stability on a random sample of trips (much faster)
+    choice = choose_k.choose(z, choose_k.kmeans(N_INIT), n_boot=stability_boots, sample=SAMPLE, name="trip")
+    km = choice.model
+    names, order = naming.name_clusters(description(t), km.labels_, PHRASES, NEUTRAL, t["duration_min"])
     profiles = pd.Series(km.labels_, index=t.index).map(names)
-    m.update(model=km, names=names, trips=int(len(t)),
-             silhouette=float(silhouette_score(z[sample], km.labels_[sample])),
-             daily_share_range=daily_share_range(t, profiles))
+    m.update(model=km, names=names, order=order, trips=int(len(t)), silhouette=choice.chosen.silhouette,
+             stability=choice.chosen.stability, k_choice=choice.summary(),
+             daily_share_range=daily_share_range(t, profiles, order))
     return m
 
 

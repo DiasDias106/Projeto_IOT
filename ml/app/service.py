@@ -74,11 +74,13 @@ class ProfileService:
         labels, _ = station_profiles.assign(features, dep_share, arr_share, models)
         kept = tables.trips[trip_profiles.keep(tables.trips)]
         trip_names = trip_profiles.assign(kept, models["trip"])
-        trip_table = trip_profiles.profile_table(kept, trip_names).reindex(trip_profiles.ORDER)
+        trip_table = trip_profiles.profile_table(kept, trip_names).reindex(models["trip"]["order"])
+        trip_choice = models["trip"]["k_choice"]
         meta = {"trained_at": window.end.isoformat(), "window": window.as_dict(), "sklearn": sklearn.__version__,
                 "training_summary": {
                     **station_profiles.summary(models, features, labels),
-                    "trip": {"k": trip_profiles.K_TRIPS, "weight": trip_profiles.WEIGHT,
+                    "trip": {"k": len(models["trip"]["order"]), "k_chosen_by": trip_choice["reason"],
+                             "elbow": trip_choice["elbow"], "weight": trip_profiles.WEIGHT,
                              "silhouette": round(models["trip"]["silhouette"], 3),
                              "trips": {p: {c: _round(v, 3) for c, v in row.items()}
                                        for p, row in trip_table.iterrows()}}}}

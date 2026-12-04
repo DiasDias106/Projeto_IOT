@@ -67,5 +67,6 @@ class ModelStore:
                          "k": len(m["order"]), "profiles": m["order"],
                          "silhouette": round(m["silhouette"], 3) if m.get("silhouette") is not None else None,
                          "stability_ari": round(m["stability"], 2) if m.get("stability") is not None else None,
+                         "k_choice": m.get("k_choice"),   # chosen k, why, and the measures of every k tested
                          "sklearn": m.get("sklearn")}
         return out
