@@ -74,6 +74,14 @@ DASHBOARD.
 | Installation (asked by the authors: must be clear) | IV `sec:install`, numbered steps, prerequisites per OS, stop and reset |
 - This is a technical report, not a research paper: no related work, no state of the art, no
   references section.
+- Do not write:
+  - which part of the spec a sentence answers ("ponto c da etapa 2", "como pede o enunciado",
+    "Pedido no enunciado: ..."): describe what the platform does;
+  - the obvious (for example, that we use the official Docker image);
+  - details that only matter for the demonstration (for example, how Client 1 times each message);
+  - InfluxDB, or the course notebooks: they were only a help, and nothing in the project refers to
+    them;
+  - availability (crash or Byzantine faults): out of the scope of this project.
 - Work beyond the spec is marked with `\extra` (a star).
 - Submission: `IdC-2627-Project-Group15.pdf` (a copy of `main.pdf`) inside
   `IdC-2627-Project-Group15.zip` with the source. Deadline: Sunday 2026-12-06 at 23:59 (the professor postponed it; the spec PDF still says
