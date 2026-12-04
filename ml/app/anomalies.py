@@ -2,7 +2,7 @@
 # FOURTH SERVICE - Machine Learning
 # anomalies.py: flags the stations that behave unlike the others (Isolation Forest).
 # ==================================================================================================
-"""Anomalous stations (an addition to the notebooks).
+"""Anomalous stations.
 
 Isolation Forest on the usage and operation features of the current window, scaled with the saved
 scalers. Stations that behave unlike any other are flagged for the operators instead of distorting

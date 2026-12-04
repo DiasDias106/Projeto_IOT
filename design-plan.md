@@ -7,13 +7,13 @@ Based on the project spec, the group's architecture document and execution plan,
 | Service | Technology | Role | Host port |
 |---|---|---|---|
 | `client1` | Python 3.12, paho-mqtt, runs on the host | Replays `stage2_online.jsonl`: waits `Δts / --speed`, publishes each line unchanged to the topic of its type, QoS 1, auto-reconnect | none |
-| `mosquitto` | eclipse-mosquitto | TLS listener, username + password, no anonymous access, ACL per client | 1883 (TLS) |
+| `mosquitto` | eclipse-mosquitto | TLS listener, username + password, no anonymous access, ACL per client | 8883 (TLS) |
 | `processor` | Python 3.12, paho-mqtt, mysql-connector | Loads, validates, computes, stores, notifies (section 3) | none |
 | `db` | MySQL | Only the Processor writes; ML and Node-RED read | none |
 | `ml` | Python 3.12, Flask, scikit-learn, pandas, joblib | `POST /train`, `POST /assign`, `GET /clusters` | none |
 | `nodered` | Node-RED + dashboard, MySQL and worldmap nodes | Operator dashboard, HTTPS, editor login | 1880 (HTTPS) |
 
-One CA (OpenSSL) signs the broker, Node-RED, MySQL and ML certificates. Passwords live in `.env`. Group 15: topic prefix `idc/fc15`. Broker: TLS on port 1883 (decided).
+One CA (OpenSSL) signs the broker, Node-RED, MySQL and ML certificates. Passwords live in `.env`. Group 15: topic prefix `idc/fc15`. Broker: TLS on port 8883 (decided).
 
 ## 2. Topics
 
@@ -67,7 +67,7 @@ Rules that come from the data:
 
 ## 5. ML service
 
-Station and trip profiles from the four course notebooks ([ml/README.md](ml/README.md)). `POST /train`, once after stage 1: fits the notebook models on the 7 days of stage 1 and saves them with joblib. `POST /assign`, every 6 hours of event time: assigns the stations (features of the last 7 days) and the new trips to the saved profiles, without refitting; one new set of rows in `station_clusters`, one row per trip in `trip_profiles`.
+Station and trip profiles ([ml/README.md](ml/README.md)). `POST /train`, once after stage 1: fits the models on the 7 days of stage 1 and saves them with joblib. `POST /assign`, every 6 hours of event time: assigns the stations (features of the last 7 days) and the new trips to the saved profiles, without refitting; one new set of rows in `station_clusters`, one row per trip in `trip_profiles`.
 
 ## 6. Data flow (time grows to the right)
 
@@ -139,7 +139,7 @@ flowchart TB
     end
 
     subgraph S2["2 · Transport"]
-        BRK{{"Mosquitto · TLS · port 1883<br/>idc/fc15/status/+<br/>idc/fc15/trips/started<br/>idc/fc15/trips/ended"}}
+        BRK{{"Mosquitto · TLS · port 8883<br/>idc/fc15/status/+<br/>idc/fc15/trips/started<br/>idc/fc15/trips/ended"}}
     end
 
     subgraph S3["3 · Processor (Python)"]
@@ -167,7 +167,7 @@ flowchart TB
 
     subgraph S5["5 · Access"]
         direction TB
-        LIVE{{"Mosquitto · TLS · port 1883<br/>idc/fc15/internal/live_summary<br/>idc/fc15/internal/status/+"}}
+        LIVE{{"Mosquitto · TLS · port 8883<br/>idc/fc15/internal/live_summary<br/>idc/fc15/internal/status/+"}}
         NR["Node-RED dashboard<br/>history pages · live page · cluster map"]
         OP(["Operator · Client 2<br/>browser"])
     end

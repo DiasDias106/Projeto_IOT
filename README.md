@@ -13,7 +13,7 @@ database, data quality): [HOW-IT-WORKS.md](HOW-IT-WORKS.md). Design decisions an
 - **Windows:** install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (and start it),
   [Python 3.12+](https://www.python.org/downloads/) and [Git for Windows](https://git-scm.com/download/win).
   Run every command below in **Git Bash**.
-- Ports **1883** (MQTT) and **1880** (dashboard) free on the host.
+- Ports **8883** (MQTT over TLS) and **1880** (dashboard) free on the host.
 
 ## 1. Install (once)
 
@@ -96,9 +96,14 @@ Expected: `57 passed`.
 
 ### ML tests (Docker needed; services not needed)
 
+<<<<<<< HEAD
 22 tests: the tables and features of stage 1, the choice of k (on stage 1 and on synthetic data), the
 profiles and their names, and that the saved models give the same results. They take about a minute and
 run inside the `ml` image:
+=======
+11 tests: the tables, profiles and silhouette of stage 1 match the reference values, and the
+saved models give the same results. They run inside the `ml` image:
+>>>>>>> master
 
 ```bash
 docker compose run --rm --no-deps -v "$PWD/ml/tests:/srv/tests:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" ml sh -c "pip install -q --root-user-action=ignore pytest && python -m pytest -q -p no:cacheprovider tests"
@@ -155,7 +160,7 @@ only with the database: after changing them, run `bash scripts/setup.sh --reset`
 
 | Problem | Solution |
 |---|---|
-| port 1883 or 1880 already in use | another program uses it. Find it with `sudo ss -ltnp 'sport = :1883'` (a local mosquitto: `sudo systemctl disable --now mosquitto`), or change `MQTT_PORT` / `NODERED_PORT` in `.env` |
+| port 8883 or 1880 already in use | another program uses it. Find it with `sudo ss -ltnp 'sport = :8883'`, or change `MQTT_PORT` / `NODERED_PORT` in `.env` |
 | ports in use, but `docker ps` shows nothing | two Docker engines (Docker Desktop and the system one): `docker context use default` |
 | `.env lacks: ...` when starting | `.env` is older than the code: `bash scripts/setup.sh --no-install` adds the new settings |
 | `Access denied for user ''` in Node-RED | Node-RED runs old flows: `bash scripts/run.sh restart` |
@@ -177,7 +182,7 @@ certs/                      TLS certificates (made by setup.sh, never in git)
 mosquitto/config/           broker configuration, ACL, start script
 db/init/                    SQL schema and database users
 processor/                  Processor (app/), unit tests (tests/), PLAN.md
-ml/                         ML service (app/), course notebooks, tests, README.md
+ml/                         ML service (app/), tests, tools, README.md
 nodered/data/               Node-RED settings and flows (the dashboard)
 client1/                    Client 1, the stage 2 publisher (runs on the host)
 dataset-IdC-2627/           stations and the two stages of the dataset

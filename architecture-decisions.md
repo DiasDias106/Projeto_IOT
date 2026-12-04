@@ -15,7 +15,7 @@ Related documents: [design-plan.md](design-plan.md) (original design),
 | # | Decision | Choice |
 |---|---|---|
 | 1 | Deployment | Docker Compose, five services on one private network |
-| 2 | Message broker | Eclipse Mosquitto 2.0, MQTT over TLS on port 1883 |
+| 2 | Message broker | Eclipse Mosquitto 2.0, MQTT over TLS on port 8883 |
 | 3 | Transport security | TLS on every connection, certificates signed by a group CA |
 | 4 | Authentication and authorisation | One user per client, no anonymous access, least-privilege ACL and DB grants |
 | 5 | Topic design | `idc/fc15/{status/<id>, trips/started, trips/ended}` in, `idc/fc15/internal/...` out |
@@ -28,7 +28,7 @@ Related documents: [design-plan.md](design-plan.md) (original design),
 | 12 | Data quality | Keep and flag suspicious data; dead-letter table for unusable messages |
 | 13 | Time | Event time drives the logic; wall clock only for the live refresh |
 | 14 | Dashboard data paths | Live values pushed over MQTT; history queried from MySQL |
-| 15 | ML service | Separate Flask service over HTTPS; the course notebook profiles (stations and trips), trained once on stage 1 and assigned every 6 h of event time; Isolation Forest anomalies |
+| 15 | ML service | Separate Flask service over HTTPS; station and trip profiles (K-Means), trained once on stage 1 and assigned every 6 h of event time; Isolation Forest anomalies |
 | 16 | Dashboard technology | Node-RED with node-red-dashboard, worldmap and a TLS-capable MySQL node |
 | 17 | Start-up order | Health checks on every service; dependents wait until they are healthy |
 | 18 | Reproducibility and testing | Setup and run scripts, generated secrets, automated tests |
@@ -41,7 +41,7 @@ Related documents: [design-plan.md](design-plan.md) (original design),
 subscriber/processor, a database, an ML processor and a dashboard.
 
 **Decision.** One `docker-compose.yml` with the services `mosquitto`, `processor`, `db`, `ml` and
-`nodered` on a single private bridge network. Only two ports are published on the host: 1883 (MQTT
+`nodered` on a single private bridge network. Only two ports are published on the host: 8883 (MQTT
 over TLS, for Client 1) and 1880 (HTTPS, for the operators). MySQL (3306) and the ML API (5000) are
 reachable only inside the network. Client 1 runs on the host, as the specification allows, because
 it represents devices outside the cloud.
@@ -54,20 +54,21 @@ the host is two TLS ports. Data lives in named volumes (`db_data`, `mosquitto_da
 restarts; the schema only runs on an empty volume, so a schema change needs
 `bash scripts/setup.sh --reset`.
 
-## 2. Message broker: Mosquitto over TLS on port 1883
+## 2. Message broker: Mosquitto over TLS on port 8883
 
 **Context.** The specification names Mosquitto, port 1883 and remote access from the host, and also
 requires all communication to be secure.
 
 **Decision.** The official `eclipse-mosquitto:2.0.20` image with our own configuration: a single TLS
-listener on 1883 (TLS 1.2 or newer), no plain-text listener, persistence enabled.
+listener on 8883 (TLS 1.2 or newer), no plain-text listener, persistence enabled.
 
-**Alternatives.** Port 8883, the IANA-registered port for MQTT over TLS, with or without a plain
-listener on 1883. The group chose 1883 because the specification states it explicitly. TLS is
-enabled on that port, so no unencrypted MQTT is possible. Moving to 8883 would only mean changing
-`MQTT_PORT` in `.env`.
+**Alternatives.** TLS on 1883, the port the specification names. 1883 is the IANA-registered port for
+plain MQTT and 8883 the one for MQTT over TLS, so the group uses 8883: a client that sees the port
+expects TLS. There is no plain listener, so no unencrypted MQTT is possible. The port is `MQTT_PORT`
+in `.env`.
 
-**Evidence.** A plain-text MQTT CONNECT on port 1883 receives no CONNACK (the TLS handshake fails).
+**Evidence.** A plain-text MQTT CONNECT on the broker port receives no CONNACK (the TLS handshake
+fails).
 
 ## 3. Transport security: TLS everywhere with a group CA
 
@@ -121,7 +122,7 @@ external links (the specification asks for all communications).
   intervals, data thresholds, energy and tariff assumptions, the dataset time zone. The code has no
   defaults (a missing value stops the service with its name). Node-RED reads its broker, database
   and topics as `${...}`; `mosquitto/config/entrypoint.sh` writes the listener port and the ACL from
-  `.env`. Kept in the code on purpose: ML hyperparameters chosen in the notebooks (k, seeds,
+  `.env`. Kept in the code on purpose: ML hyperparameters (k, seeds,
   anomaly share), the data contract (fields, flags, id formats) and internal timings (queues,
   retries).
 
@@ -282,7 +283,7 @@ dashboard queries.
   daylight-saving change between 13 and 22 March 2024.
 
 **Alternatives.** PostgreSQL (equally suitable; MySQL was the course reference and is the
-specification's example); a time-series database such as InfluxDB (good for status series, poor for
+specification's example); a time-series database (good for status series, poor for
 trips and joins); MongoDB (no joins or foreign keys for a clearly relational model).
 
 ## 12. Data quality: keep and flag, never delete
@@ -346,15 +347,14 @@ filter are set by the operator.
 | Cluster assignments and their evolution | Map coloured by profile, profile table, stations per profile and silhouette per training, stations that changed profile |
 | Patterns and anomalies for operators | Alerts (empty or full for more than 1 h, high demand in the last 3 h, no departure in 24 h) and the anomalous stations |
 
-## 15. ML service: the course notebook profiles, trained once, assigned every 6 h
+## 15. ML service: profiles trained once, assigned every 6 h
 
 **Context.** The specification asks for station profiles by clustering, their evolution in stage 2
-and patterns for the operators. The course provides four notebooks (data preparation, station
-profiles, trip profiles, linking) whose models are saved with joblib to be used in the project.
+and patterns for the operators.
 
-**Decision.** A separate container (Flask over HTTPS) whose modules follow the notebooks
-([ml/README.md](ml/README.md)):
+**Decision.** A separate container (Flask over HTTPS) ([ml/README.md](ml/README.md)):
 
+<<<<<<< HEAD
 | Module | Notebook | Role |
 |---|---|---|
 | `data.py` | 01 | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
@@ -376,6 +376,24 @@ profiles, trip profiles, linking) whose models are saved with joblib to be used 
   differs most from all the data (for example, the usage profile with the highest weekday-morning
   balance of arrivals over departures is "Morning destination"), so a name never depends on the
   number K-Means gives a cluster. The measures of every k are saved with the models and in `k_choice`.
+=======
+| Module | Role |
+|---|---|
+| `data.py` | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
+| `station_profiles.py` | station features; K-Means for usage (k = 4), operation (k = 3) and weekday rhythm (k = 3) |
+| `trip_profiles.py` | trip features; K-Means (k = 6) |
+| `models.py` | the models saved with joblib in a named volume |
+| `service.py` | training, assignment, drift check, writes to MySQL |
+| `anomalies.py` | Isolation Forest on the station features |
+
+- **Training, once** (`POST /train`), after stage 1 is loaded: the 7 days of stage 1 (log1p on
+  skewed features, missing values replaced by the median,
+  `StandardScaler`, K-Means with a fixed seed). Clusters are named by rules on their profile (for
+  example, the usage cluster with the highest weekday-morning balance of arrivals over departures is
+  "Commuter destination"),
+  so a name never depends on the number K-Means gives a cluster. Silhouette and bootstrap stability
+  (adjusted Rand index over 100 resamples) are saved with the models.
+>>>>>>> master
 - **Assignment, every 6 h of event time** (`POST /assign`, `PROFILE_UPDATE_HOURS`): the station
   features over the last 7 days of event time, the same length as the training data, go through the
   saved models with `predict`. The models are never refitted on new data, so a profile keeps its
@@ -383,7 +401,7 @@ profiles, trip profiles, linking) whose models are saved with joblib to be used 
   (usage profile id and name, operation and rhythm profiles, features and anomaly score in the JSON
   column), and every trip completed since the previous assignment gets its profile in
   `trip_profiles`.
-- **Drift check** (notebook 04): the share of each trip profile in the last 24 h is compared with the
+- **Drift check**: the share of each trip profile in the last 24 h is compared with the
   range of daily shares seen in stage 1 for the same day type (weekday or weekend).
 - **Anomalous stations (Isolation Forest)**, kept from our first version, on the standardised usage
   and operation features with an expected share of 5 % (about 4 of 83 stations). It answers a
@@ -392,6 +410,7 @@ profiles, trip profiles, linking) whose models are saved with joblib to be used 
   dashboard shows up to 20 usage profiles.
 
 **Alternatives.** Our first version re-ran K-Means every 6 h and chose k by silhouette; the profiles
+<<<<<<< HEAD
 could change meaning between trainings, which made their evolution hard to read. Loading the joblib
 files written by the notebooks would require running them before every deployment and ties the
 files to the notebook's scikit-learn version; the service trains the same models from the database
@@ -414,6 +433,24 @@ the best silhouette of every model is under 0.5 (at most 0.336, trips at k = 2),
 For usage, the elbow at k = 5 has a profile of 4 stations, so k = 4. For operation, no k reaches a
 stability of 0.5 (0.39 to 0.48), so only the size counts: k = 4. For rhythm, only k = 2 is valid
 (k = 3 has a stability of 0.49).
+=======
+could change meaning between trainings, which made their evolution hard to read. Shipping model files
+trained elsewhere would require building them before every deployment and ties them to one
+scikit-learn version; the service trains its models from the database instead.
+
+**Evidence.** 11 unit tests (`ml/tests/`, on the dataset files) check the results on
+stage 1: 18,579 trips and 16,559 status intervals; usage profiles of 37, 17, 15 and 14
+stations (silhouette 0.204, stability 0.60), operation 42, 24 and 17 (0.219, 0.42), rhythm 47, 18
+and 18 (0.138, 0.49); 18,132 profiled trips in six profiles (silhouette 0.23). They also check that
+the saved models give the same labels after loading, and that a 7-day window ending in stage 2
+still has all four usage profiles with at least 5 stations each.
+
+Other values of k on stage 1 (`ml/tools/k_choice.py`, table in [ml/README.md](ml/README.md#choice-of-k)):
+for usage, k = 3 has the best silhouette (0.27) but puts 16 of the 17 Commuter destinations in the
+Busy residential cluster; k = 5 and 6 keep those two profiles and only split Leisure and Low-use
+into small groups of 4 to 8 stations, with a stability close to k = 4 (0.66 and 0.64 against 0.60).
+For operation, the stability stays between 0.39 and 0.44 for k = 2 to 5. We keep k = 4 for usage and k = 3 for operation.
+>>>>>>> master
 
 With the earlier fixed k (usage 4, operation 3, rhythm 3, trips 6), on the platform (fresh
 database, stage 2 replayed at `--speed 1200`; to be measured again with the choice of k from the
@@ -468,8 +505,7 @@ restart of any service recovers without intervention.
   `python scripts/infra_tests.py listen --expect 19856` counts what Client 1 delivers.
 - `processor/tests/`: 57 unit tests (calculations, validation, flags), including one that runs all
   73,580 dataset messages through validation.
-- `ml/tests/`: 11 tests that check the ML service against the outputs of the course notebooks
-  (decision 15). `ml/notebooks/` holds the four notebooks, executed on the dataset.
+- `ml/tests/`: 11 tests of the ML service on the dataset files (decision 15).
 
 **Evidence.** From a fresh clone on Windows 11 with Docker Desktop, `setup.sh` and `run.sh` bring the
 platform up in about 1 min 40 s (image builds included), with stage 1 loaded and the dashboard
@@ -479,8 +515,8 @@ showing data.
 
 ## Limitations and open points
 
-- **MQTT port.** TLS runs on 1883, as the specification states, instead of the usual 8883. Clients
-  that assume plain MQTT on 1883 fail to connect, which is the intended behaviour.
+- **MQTT port.** The specification names 1883; the broker uses 8883, the standard port for MQTT over
+  TLS (decision 2). Setting `MQTT_PORT=1883` in `.env` moves it back.
 - **Flask development server** in the ML service. Enough for this load; a production deployment
   would use a WSGI server such as gunicorn.
 - **Single instance of each service.** No broker or database replication; the volumes are the only

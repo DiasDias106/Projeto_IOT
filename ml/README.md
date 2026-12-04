@@ -1,6 +1,6 @@
 # FOURTH SERVICE - Machine Learning
 
-Station and trip profiles from the course notebooks (`notebooks/`, 01 to 04), served over HTTPS inside
+Station and trip profiles (K-Means) and anomalous stations (Isolation Forest), served over HTTPS inside
 the Docker network.
 
 ## How it works
@@ -43,9 +43,14 @@ flowchart TB
 ```
 
 1. **Training, once.** When stage 1 has been loaded, the processor calls `POST /train`. The service reads
+<<<<<<< HEAD
    the 7 days of stage 1 from MySQL and fits the four models, each with its number of profiles k chosen
    from the data ([Choice of k](#choice-of-k)). It saves them with joblib in `/srv/models` (volume
    `ml_models`), writes the measures of every k tested to `k_choice`, and makes the first assignment.
+=======
+   the 7 days of stage 1 from MySQL, fits the models, and saves them
+   with joblib in `/srv/models` (volume `ml_models`). Then it makes the first assignment.
+>>>>>>> master
 2. **Assignment, every 6 h of event time** (`PROFILE_UPDATE_HOURS`). The processor calls `POST /assign`.
    The service computes the station features over the last 7 days of event time (the same length as the
    training data), assigns every station to the saved profiles, flags anomalous stations, and gives a
@@ -63,6 +68,7 @@ Each assignment adds one set of rows to `station_clusters`. Trip profiles go to 
 | Station rhythm | share of weekday departures and arrivals in each hour (48 values) | 2 | 0 Evening destination, 1 Morning destination |
 | Trip | log duration, log distance, speed; e-bike, member, round trip, weekend | 4 | 0 Short trips, 1 Fast trips, 2 Long distances, 3 Round trips |
 
+<<<<<<< HEAD
 k is chosen from the training data, so it can change with other data or other settings. K-Means numbers
 its clusters at random, so each profile is named from the features where it differs most from all the
 data (`app/names.py`): the mean of each feature in the profile, in standard deviations from the mean of
@@ -74,13 +80,19 @@ feature gets the neutral name of its model (average use, balanced, all-day mix, 
 Profile ids follow one value: the turnover for usage (0 = least used, as the dashboard expects), the
 occupancy for operation, the morning arrivals minus departures for rhythm, the median duration for
 trips. Trips under 1 min, over 3 h or without a distance get no profile.
+=======
+Profiles are named by rules on the clusters, not by the cluster numbers K-Means
+returns. Usage ids follow turnover (0 = least used), as the dashboard expects. Trips under 1 min, over
+3 h or without a distance get no profile.
+>>>>>>> master
 
-Our additions to the notebooks: anomalous stations (Isolation Forest, 5 %, on the standardised usage and
+Also: anomalous stations (Isolation Forest, 5 %, on the standardised usage and
 operation features), and a drift check that compares the share of each trip profile in the last 24 h
 with the range of daily shares seen in stage 1 for the same day type (weekday or weekend).
 
 ## Code
 
+<<<<<<< HEAD
 | File | Notebook | Content |
 |---|---|---|
 | `app/data.py` | 01 | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
@@ -93,6 +105,18 @@ with the range of daily shares seen in stage 1 for the same day type (weekday or
 | `app/anomalies.py` | | Isolation Forest |
 | `app/main.py` | | Flask API over HTTPS |
 | `tools/k_choice.py` | | the choice of k on stage 1, without the database (not part of the service, see below) |
+=======
+| File | Content |
+|---|---|
+| `app/data.py` | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
+| `app/station_profiles.py` | station features, the three station models, names, bootstrap stability |
+| `app/trip_profiles.py` | trip features, the trip model, names, normal range of daily shares |
+| `app/models.py` | saves and loads the models (joblib) |
+| `app/service.py` | training, assignment, drift check, writes to MySQL |
+| `app/anomalies.py` | Isolation Forest |
+| `app/main.py` | Flask API over HTTPS |
+| `tools/k_choice.py` | other values of k on stage 1 (not part of the service, see below) |
+>>>>>>> master
 
 ## API
 
@@ -112,8 +136,13 @@ docker compose exec ml python -c "import json,os,ssl,urllib.request; print(json.
 
 ## Choice of k
 
+<<<<<<< HEAD
 The number of profiles k of each model is chosen from the training data (`app/choose_k.py`). Every k
 from 2 to `ML_K_MAX` is fitted and measured:
+=======
+As the course suggests, we tried other values of k on the stage 1 data and compared the resulting
+profiles (`ml/tools/k_choice.py`, same features, scaling and seed as the service):
+>>>>>>> master
 
 | Measure | What it says |
 |---|---|
@@ -181,6 +210,7 @@ docker compose exec ml python -c "import json,os,ssl,urllib.request as u; r = u.
 
 ## Tests
 
+<<<<<<< HEAD
 22 tests on the dataset files and on synthetic data, no database needed. They take about a minute,
 because the station models use 100 bootstrap samples per k, as the service does. They check:
 
@@ -192,6 +222,11 @@ because the station models use 100 bootstrap samples per k, as the service does.
   usage profile.
 
 Run them in the `ml` image
+=======
+11 tests on the dataset files, no database needed. They check the tables, features, profile sizes,
+silhouette and trip profiles of stage 1 against reference values, that the saved models give the same
+labels, and that a 7-day window in stage 2 still has every usage profile. Run them in the `ml` image
+>>>>>>> master
 (no local Python needed):
 
 ```bash
@@ -202,13 +237,3 @@ docker compose run --rm --no-deps -v "$PWD/ml/tests:/srv/tests:ro" -v "$PWD/data
 Or locally with Python 3.12 or 3.13: `pip install -r ml/requirements.txt pytest`, then
 `cd ml && python -m pytest tests`.
 
-## Notebooks
-
-The four course notebooks, executed on the dataset. The only change is in notebook 01, which reads the
-raw files from `dataset-IdC-2627/` instead of `data/raw/`. Their outputs (`data/processed/`, `models/`)
-are not committed; the service builds its own models. To run them (Python 3.12 or 3.13):
-
-```bash
-pip install -r ml/requirements.txt jupyter matplotlib scipy
-cd ml/notebooks && jupyter notebook       # run 01 to 04 in order
-```

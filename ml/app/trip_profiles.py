@@ -1,15 +1,20 @@
 # ==================================================================================================
 # FOURTH SERVICE - Machine Learning
-# trip_profiles.py: trip profiles with K-Means on mixed features (notebook 03).
+# trip_profiles.py: trip profiles with K-Means on mixed features.
 # ==================================================================================================
-"""Trip profiles (notebook 03).
+"""Trip profiles.
 
 K-Means on mixed features: log duration, log(1 + distance) and speed (capped at 30 km/h), all
 standardised, plus four yes/no features (e-bike, member, round trip, weekend) multiplied by a
 weight. With weight 1 bike type and round trips shape the clusters while duration, distance and
+<<<<<<< HEAD
 speed still matter. The number of profiles k is chosen from the data (choose_k.py), and each
 profile is named from the features where it differs most from all the trips (names.py). Trips
 under 1 min, over 3 h or without a distance are not profiled.
+=======
+speed still matter; k = 6. Clusters are named with rules on
+their profile. Trips under 1 min, over 3 h or without a distance are not profiled.
+>>>>>>> master
 """
 from __future__ import annotations
 
@@ -74,7 +79,7 @@ def description(trips: pd.DataFrame) -> pd.DataFrame:
 
 def daily_share_range(trips: pd.DataFrame, profiles: pd.Series, order: list[str]) -> dict:
     """Range of the daily share of each profile, separately for weekdays and weekends: the normal
-    range against which new days are compared (notebook 04, section 6)."""
+    range against which new days are compared."""
     t = pd.DataFrame({"day": trips["started_at"].dt.date, "weekend": trips["is_weekend"].astype(bool),
                       "profile": profiles})
     out = {}

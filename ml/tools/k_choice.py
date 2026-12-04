@@ -2,7 +2,11 @@
 # FOURTH SERVICE - Machine Learning
 # tools/k_choice.py: shows the choice of k on the stage 1 data (run by hand, without the database).
 # ==================================================================================================
+<<<<<<< HEAD
 """Choice of k on the stage 1 data, read from the dataset files (no database).
+=======
+"""Choice of k for the station profiles: other values of k on the stage 1 data (same features, scaling and seed as the service).
+>>>>>>> master
 
 Fits the four clustering models as the service does at training (choose_k.py) and prints, for each
 k tested, the inertia, the silhouette, the bootstrap stability (adjusted Rand index), the share of
@@ -33,7 +37,7 @@ STAGE1 = data.Window(datetime(2024, 3, 13), datetime(2024, 3, 20))
 
 
 def read_stage1(stations: pd.DataFrame) -> data.Tables:
-    """Reads the stage 1 file directly (no database) into the notebook tables."""
+    """Reads the stage 1 file directly (no database) into the tables of data.py."""
     events = pd.read_json(DATASET / "stage1_offline.jsonl", lines=True, dtype=False, convert_dates=False)
     trips = events[events["type"] == "trip_ended"].rename(columns={"ride_id": "trip_id"})[list(data.TRIP_COLUMNS)]
     for col in ("started_at", "ended_at"):
