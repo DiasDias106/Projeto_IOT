@@ -20,6 +20,7 @@ x-data-rules: &data-rules
   EBIKE_SURCHARGE_CASUAL_PER_MIN_USD: ${EBIKE_SURCHARGE_CASUAL_PER_MIN_USD}
 
 services:
+  # FIRST SERVICE - MQTT Broker (Mosquitto): MQTT over TLS, the port Client 1 publishes to
   mosquitto:
     image: eclipse-mosquitto:2.0.20
     entrypoint: ["/bin/sh", "/mosquitto/config/entrypoint.sh"]
@@ -50,6 +51,7 @@ services:
       start_period: 5s
     restart: unless-stopped
 
+  # THIRD SERVICE - Database (MySQL): TLS only, one user per service (db/init/)
   db:
     image: mysql:8.4
     command:
@@ -81,6 +83,7 @@ services:
       retries: 30
     restart: unless-stopped
 
+  # FOURTH SERVICE - Machine Learning: HTTPS API that trains and assigns the station profiles
   ml:
     build: ./ml
     environment:
@@ -111,6 +114,7 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  # SECOND SERVICE - Processor: MQTT -> validation -> MySQL; calls ML; updates the Dashboard
   processor:
     build: ./processor
     environment:
@@ -145,6 +149,7 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # FIFTH SERVICE - Dashboard (Node-RED): Client 2, dashboard and editor over HTTPS
   nodered:
     build: ./nodered
     environment:
