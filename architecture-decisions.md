@@ -28,7 +28,7 @@ Related documents: [design-plan.md](design-plan.md) (original design),
 | 12 | Data quality | Keep and flag suspicious data; dead-letter table for unusable messages |
 | 13 | Time | Event time drives the logic; wall clock only for the live refresh |
 | 14 | Dashboard data paths | Live values pushed over MQTT; history queried from MySQL |
-| 15 | ML service | Separate Flask service over HTTPS; the course notebook profiles (stations and trips), trained once on stage 1 and assigned every 6 h of event time; Isolation Forest anomalies |
+| 15 | ML service | Separate Flask service over HTTPS; station and trip profiles (K-Means), trained once on stage 1 and assigned every 6 h of event time; Isolation Forest anomalies |
 | 16 | Dashboard technology | Node-RED with node-red-dashboard, worldmap and a TLS-capable MySQL node |
 | 17 | Start-up order | Health checks on every service; dependents wait until they are healthy |
 | 18 | Reproducibility and testing | Setup and run scripts, generated secrets, automated tests |
@@ -121,7 +121,7 @@ external links (the specification asks for all communications).
   intervals, data thresholds, energy and tariff assumptions, the dataset time zone. The code has no
   defaults (a missing value stops the service with its name). Node-RED reads its broker, database
   and topics as `${...}`; `mosquitto/config/entrypoint.sh` writes the listener port and the ACL from
-  `.env`. Kept in the code on purpose: ML hyperparameters chosen in the notebooks (k, seeds,
+  `.env`. Kept in the code on purpose: ML hyperparameters (k, seeds,
   anomaly share), the data contract (fields, flags, id formats) and internal timings (queues,
   retries).
 
@@ -281,7 +281,7 @@ dashboard queries.
   daylight-saving change between 13 and 22 March 2024.
 
 **Alternatives.** PostgreSQL (equally suitable; MySQL was the course reference and is the
-specification's example); a time-series database such as InfluxDB (good for status series, poor for
+specification's example); a time-series database (good for status series, poor for
 trips and joins); MongoDB (no joins or foreign keys for a clearly relational model).
 
 ## 12. Data quality: keep and flag, never delete
@@ -345,26 +345,24 @@ filter are set by the operator.
 | Cluster assignments and their evolution | Map coloured by profile, profile table, stations per profile and silhouette per training, stations that changed profile |
 | Patterns and anomalies for operators | Alerts (empty or full for more than 1 h, high demand in the last 3 h, no departure in 24 h) and the anomalous stations |
 
-## 15. ML service: the course notebook profiles, trained once, assigned every 6 h
+## 15. ML service: profiles trained once, assigned every 6 h
 
 **Context.** The specification asks for station profiles by clustering, their evolution in stage 2
-and patterns for the operators. The course provides four notebooks (data preparation, station
-profiles, trip profiles, linking) whose models are saved with joblib to be used in the project.
+and patterns for the operators.
 
-**Decision.** A separate container (Flask over HTTPS) whose modules follow the notebooks
-([ml/README.md](ml/README.md)):
+**Decision.** A separate container (Flask over HTTPS) ([ml/README.md](ml/README.md)):
 
-| Module | Notebook | Role |
-|---|---|---|
-| `data.py` | 01 | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
-| `station_profiles.py` | 02 | station features; K-Means for usage (k = 4), operation (k = 3) and weekday rhythm (k = 3) |
-| `trip_profiles.py` | 03 | trip features; K-Means (k = 6) |
-| `models.py` | 02, 03 | the models saved with joblib in a named volume |
-| `service.py` | 04 | training, assignment, drift check, writes to MySQL |
-| `anomalies.py` | ours | Isolation Forest on the station features |
+| Module | Role |
+|---|---|
+| `data.py` | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
+| `station_profiles.py` | station features; K-Means for usage (k = 4), operation (k = 3) and weekday rhythm (k = 3) |
+| `trip_profiles.py` | trip features; K-Means (k = 6) |
+| `models.py` | the models saved with joblib in a named volume |
+| `service.py` | training, assignment, drift check, writes to MySQL |
+| `anomalies.py` | Isolation Forest on the station features |
 
-- **Training, once** (`POST /train`), after stage 1 is loaded: the 7 days of stage 1 with the
-  notebook parameters (log1p on skewed features, missing values replaced by the median,
+- **Training, once** (`POST /train`), after stage 1 is loaded: the 7 days of stage 1 (log1p on
+  skewed features, missing values replaced by the median,
   `StandardScaler`, K-Means with a fixed seed). Clusters are named by rules on their profile (for
   example, the usage cluster with the highest weekday-morning balance of arrivals over departures is
   "Commuter destination"),
@@ -377,7 +375,7 @@ profiles, trip profiles, linking) whose models are saved with joblib to be used 
   (usage profile id and name, operation and rhythm profiles, features and anomaly score in the JSON
   column), and every trip completed since the previous assignment gets its profile in
   `trip_profiles`.
-- **Drift check** (notebook 04): the share of each trip profile in the last 24 h is compared with the
+- **Drift check**: the share of each trip profile in the last 24 h is compared with the
   range of daily shares seen in stage 1 for the same day type (weekday or weekend).
 - **Anomalous stations (Isolation Forest)**, kept from our first version, on the standardised usage
   and operation features with an expected share of 5 % (about 4 of 83 stations). It answers a
@@ -386,13 +384,12 @@ profiles, trip profiles, linking) whose models are saved with joblib to be used 
   queries did not change.
 
 **Alternatives.** Our first version re-ran K-Means every 6 h and chose k by silhouette; the profiles
-could change meaning between trainings, which made their evolution hard to read. Loading the joblib
-files written by the notebooks would require running them before every deployment and ties the
-files to the notebook's scikit-learn version; the service trains the same models from the database
-instead, and the tests check that the results match the notebooks.
+could change meaning between trainings, which made their evolution hard to read. Shipping model files
+trained elsewhere would require building them before every deployment and ties them to one
+scikit-learn version; the service trains its models from the database instead.
 
-**Evidence.** 11 unit tests (`ml/tests/`, on the dataset files) check that the service reproduces
-the notebook outputs: 18,579 trips and 16,559 status intervals; usage profiles of 37, 17, 15 and 14
+**Evidence.** 11 unit tests (`ml/tests/`, on the dataset files) check the results on
+stage 1: 18,579 trips and 16,559 status intervals; usage profiles of 37, 17, 15 and 14
 stations (silhouette 0.204, stability 0.60), operation 42, 24 and 17 (0.219, 0.42), rhythm 47, 18
 and 18 (0.138, 0.49); 18,132 profiled trips in six profiles (silhouette 0.23). They also check that
 the saved models give the same labels after loading, and that a 7-day window ending in stage 2
@@ -402,7 +399,7 @@ Other values of k on stage 1 (`ml/tools/k_choice.py`, table in [ml/README.md](ml
 for usage, k = 3 has the best silhouette (0.27) but puts 16 of the 17 Commuter destinations in the
 Busy residential cluster; k = 5 and 6 keep those two profiles and only split Leisure and Low-use
 into small groups of 4 to 8 stations, with a stability close to k = 4 (0.66 and 0.64 against 0.60).
-For operation, the stability stays between 0.39 and 0.44 for k = 2 to 5. We keep the notebook values.
+For operation, the stability stays between 0.39 and 0.44 for k = 2 to 5. We keep k = 4 for usage and k = 3 for operation.
 
 On the platform (fresh database, stage 2 replayed at `--speed 1200`): the training takes about 11 s
 (models and first assignment, which profiles the 18,579 stage 1 trips) and each assignment 1 to 2 s.
@@ -455,8 +452,7 @@ restart of any service recovers without intervention.
   `python scripts/infra_tests.py listen --expect 19856` counts what Client 1 delivers.
 - `processor/tests/`: 57 unit tests (calculations, validation, flags), including one that runs all
   73,580 dataset messages through validation.
-- `ml/tests/`: 11 tests that check the ML service against the outputs of the course notebooks
-  (decision 15). `ml/notebooks/` holds the four notebooks, executed on the dataset.
+- `ml/tests/`: 11 tests of the ML service on the dataset files (decision 15).
 
 **Evidence.** From a fresh clone on Windows 11 with Docker Desktop, `setup.sh` and `run.sh` bring the
 platform up in about 1 min 40 s (image builds included), with stage 1 loaded and the dashboard

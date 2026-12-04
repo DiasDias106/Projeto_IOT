@@ -10,7 +10,7 @@ assign()  computes the station features over the last WINDOW_DAYS of event time 
           as the training data, so the features are comparable), assigns every station to the saved
           profiles, flags anomalous stations and gives a profile to every trip completed since the
           last call. Profiles are never re-clustered on new data, so a profile keeps its meaning and
-          its evolution over time can be compared (notebook 04, section 6).
+          its evolution over time can be compared.
 """
 from __future__ import annotations
 

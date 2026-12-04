@@ -67,7 +67,7 @@ Rules that come from the data:
 
 ## 5. ML service
 
-Station and trip profiles from the four course notebooks ([ml/README.md](ml/README.md)). `POST /train`, once after stage 1: fits the notebook models on the 7 days of stage 1 and saves them with joblib. `POST /assign`, every 6 hours of event time: assigns the stations (features of the last 7 days) and the new trips to the saved profiles, without refitting; one new set of rows in `station_clusters`, one row per trip in `trip_profiles`.
+Station and trip profiles ([ml/README.md](ml/README.md)). `POST /train`, once after stage 1: fits the models on the 7 days of stage 1 and saves them with joblib. `POST /assign`, every 6 hours of event time: assigns the stations (features of the last 7 days) and the new trips to the saved profiles, without refitting; one new set of rows in `station_clusters`, one row per trip in `trip_profiles`.
 
 ## 6. Data flow (time grows to the right)
 

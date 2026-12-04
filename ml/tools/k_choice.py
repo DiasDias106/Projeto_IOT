@@ -2,7 +2,7 @@
 # FOURTH SERVICE - Machine Learning
 # tools/k_choice.py: compares values of k for the station profiles (run by hand, not by the service).
 # ==================================================================================================
-"""Choice of k for the station profiles: other values of k on the stage 1 data (notebook 02 parameters).
+"""Choice of k for the station profiles: other values of k on the stage 1 data (same features, scaling and seed as the service).
 
 For each k it prints the silhouette, the bootstrap stability (adjusted Rand index, 100 resamples) and
 the cluster sizes; for the usage model it also shows where the stations of the four k = 4 profiles go.
@@ -37,7 +37,7 @@ KS = {"usage": range(3, 7), "oper": range(2, 6)}
 
 
 def read_stage1(stations: pd.DataFrame) -> data.Tables:
-    """Reads the stage 1 file directly (no database) into the notebook tables."""
+    """Reads the stage 1 file directly (no database) into the tables of data.py."""
     events = pd.read_json(DATASET / "stage1_offline.jsonl", lines=True, dtype=False, convert_dates=False)
     trips = events[events["type"] == "trip_ended"].rename(columns={"ride_id": "trip_id"})[list(data.TRIP_COLUMNS)]
     for col in ("started_at", "ended_at"):

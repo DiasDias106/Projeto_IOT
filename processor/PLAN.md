@@ -109,7 +109,7 @@ The schema runs only on a new volume: `docker compose down -v`, then `up`.
 
 ## 8. ML service (same track)
 
-Profiles from the course notebooks, see [ml/README.md](../ml/README.md). `POST /train` once, after stage 1: fits the models on stage 1 and saves them with joblib. `POST /assign` every `PROFILE_UPDATE_HOURS` (6) of event time: the station features of the last 7 days and the trips completed since the last call go through the saved models. `trained_at` = end of the 7-day window (event time).
+Station and trip profiles, see [ml/README.md](../ml/README.md). `POST /train` once, after stage 1: fits the models on stage 1 and saves them with joblib. `POST /assign` every `PROFILE_UPDATE_HOURS` (6) of event time: the station features of the last 7 days and the trips completed since the last call go through the saved models. `trained_at` = end of the 7-day window (event time).
 
 ## 9. Tests
 

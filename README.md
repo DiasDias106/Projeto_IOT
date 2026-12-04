@@ -96,7 +96,7 @@ Expected: `57 passed`.
 
 ### ML tests (Docker needed; services not needed)
 
-11 tests: the ML service gives the same tables, profiles and silhouette as the course notebooks, and the
+11 tests: the tables, profiles and silhouette of stage 1 match the reference values, and the
 saved models give the same results. They run inside the `ml` image:
 
 ```bash
@@ -176,7 +176,7 @@ certs/                      TLS certificates (made by setup.sh, never in git)
 mosquitto/config/           broker configuration, ACL, start script
 db/init/                    SQL schema and database users
 processor/                  Processor (app/), unit tests (tests/), PLAN.md
-ml/                         ML service (app/), course notebooks, tests, README.md
+ml/                         ML service (app/), tests, tools, README.md
 nodered/data/               Node-RED settings and flows (the dashboard)
 client1/                    Client 1, the stage 2 publisher (runs on the host)
 dataset-IdC-2627/           stations and the two stages of the dataset

@@ -2,7 +2,7 @@
 # FOURTH SERVICE - Machine Learning
 # main.py: HTTPS API (Flask). The Processor calls it to train and assign the profiles.
 # ==================================================================================================
-"""ML service in Flask over HTTPS (station and trip profiles, notebooks 01 to 04).
+"""ML service in Flask over HTTPS (station and trip profiles, anomalous stations).
 
   GET  /health     -> {"status": "ok"}
   POST /train      -> fits the profiles on the offline dataset, saves the models, first assignment
