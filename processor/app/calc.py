@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# calc.py: distance, energy and cost of a trip (the assumptions of the report).
+# ==================================================================================================
 """Trip computations: distance, energy and cost (project spec, section 2.1).
 
 Used by the T2 Workers. Pure functions.
@@ -49,9 +53,9 @@ def billed_minutes(duration_s: int) -> int:
 def trip_cost_usd(member_casual: str, rideable_type: str, duration_s: int) -> float:
     """Estimated cost. Minutes are rounded up. The e-bike surcharge applies to every minute."""
     minutes = billed_minutes(duration_s)
-    if member_casual == "member":
+    if member_casual == "member":   # members: minutes after the included ones
         cost = MEMBER_EXTRA_PER_MIN_USD * max(0, minutes - MEMBER_INCLUDED_MIN)
-    else:
+    else:                           # casual users: unlock fee, then minutes after the included ones
         cost = CASUAL_UNLOCK_USD + CASUAL_EXTRA_PER_MIN_USD * max(0, minutes - CASUAL_INCLUDED_MIN)
     if rideable_type == "electric_bike":
         cost += EBIKE_SURCHARGE_PER_MIN_USD[member_casual] * minutes

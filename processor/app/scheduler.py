@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# scheduler.py: T4 Scheduler, functions (3) and (4): ML updates and the live summary.
+# ==================================================================================================
 """T4 Scheduler (PLAN.md, sections 1 and 6).
 
 Every SUMMARY_INTERVAL_S (wall clock): publishes <TOPIC_PREFIX>/internal/live_summary.
@@ -23,8 +27,10 @@ log = logging.getLogger("T4-scheduler")
 
 
 class Scheduler(threading.Thread):
+    """T4: publishes the live summary and asks the ML service for profile updates."""
     def __init__(self, cfg: Config, counters: LiveCounters, mqtt_client: mqtt.Client,
                  stop: threading.Event):
+        """Shares the live counters and the MQTT client with the other threads."""
         super().__init__(name="T4-scheduler", daemon=True)
         self.cfg = cfg
         self.counters = counters
@@ -34,6 +40,7 @@ class Scheduler(threading.Thread):
         self._ml_busy = threading.Lock()
 
     def publish_summary(self) -> None:
+        """Publishes the live summary (KPIs of the dashboard) on MQTT."""
         if not self.mqtt.is_connected():
             return
         data = self.counters.snapshot()
@@ -53,6 +60,7 @@ class Scheduler(threading.Thread):
         self.last_update_event_ts = event_ts or self.counters.last_event_ts
 
         def run() -> None:
+            """Runs the ML request, then frees the lock."""
             try:
                 log.info("requesting ML %s (%s)", what, reason)
                 call(self.cfg)
@@ -63,22 +71,26 @@ class Scheduler(threading.Thread):
         return True
 
     def trigger_training(self, reason: str, event_ts: datetime | None = None) -> bool:
+        """Asks the ML service to train the profiles (in the background)."""
         return self._request("training", ml_client.request_training, reason, event_ts)
 
     def trigger_update(self, reason: str) -> bool:
+        """Asks the ML service to assign the profiles again (in the background)."""
         return self._request("profile update", ml_client.request_assignment, reason, None)
 
     def maybe_update_profiles(self) -> None:
+        """Asks for a profile update every PROFILE_UPDATE_HOURS of event time."""
         now = self.counters.last_event_ts
         if now is None:
             return
-        if self.last_update_event_ts is None:
+        if self.last_update_event_ts is None:   # first call: start counting from now
             self.last_update_event_ts = now
             return
         if now - self.last_update_event_ts >= timedelta(hours=self.cfg.profile_update_hours):
             self.trigger_update(f"{self.cfg.profile_update_hours} h of event time, now at {now.isoformat()}")
 
     def run(self) -> None:
+        """Loop: every SUMMARY_INTERVAL_S, the summary and the profile check."""
         log.info("starting")
         while not self.stop_event.wait(self.cfg.summary_interval_s):
             for fn in (self.publish_summary, self.maybe_update_profiles):

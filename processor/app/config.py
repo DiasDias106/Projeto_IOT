@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# config.py: settings of the Processor, read from the environment (.env).
+# ==================================================================================================
 """Processor configuration, read from environment variables: the values are in .env (see .env.example),
 passed by docker-compose.yml. There are no defaults in the code."""
 from __future__ import annotations
@@ -7,6 +11,7 @@ from dataclasses import dataclass
 
 
 def env(name: str) -> str:
+    """Value of an environment variable; stops the Processor if it is missing."""
     value = os.environ.get(name)
     if value is None or value == "":
         raise RuntimeError(f"Missing environment variable: {name} (see .env.example)")
@@ -15,6 +20,7 @@ def env(name: str) -> str:
 
 @dataclass(frozen=True)
 class Config:
+    """Every setting of the Processor."""
     topic_prefix: str
     mqtt_host: str
     mqtt_port: int
@@ -36,6 +42,7 @@ class Config:
 
     @classmethod
     def from_env(cls) -> "Config":
+        """Reads every setting from the environment."""
         return cls(
             topic_prefix=env("TOPIC_PREFIX"),
             mqtt_host=env("MQTT_HOST"),
@@ -60,15 +67,19 @@ class Config:
     # Topics (design-plan.md, section 2)
     @property
     def topic_status_sub(self) -> str:
+        """Topic of the station messages (one per station)."""
         return f"{self.topic_prefix}/status/+"
 
     @property
     def topic_trips_sub(self) -> str:
+        """Topic of the trip messages (started and ended)."""
         return f"{self.topic_prefix}/trips/+"
 
     @property
     def topic_live_summary(self) -> str:
+        """Topic of the live summary for the dashboard."""
         return f"{self.topic_prefix}/internal/live_summary"
 
     def topic_internal_status(self, station_id: str) -> str:
+        """Topic of the newest state of one station, for the dashboard."""
         return f"{self.topic_prefix}/internal/status/{station_id}"

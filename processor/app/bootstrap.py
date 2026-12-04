@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# bootstrap.py: function (1), data loading of stage 1 (stations.json and stage1_offline.jsonl).
+# ==================================================================================================
 """Main / Bootstrap helpers (PLAN.md, section 2).
 
 Stage 1 is loaded until the end exactly once: ingest_log holds a row per dataset file that was
@@ -23,9 +27,10 @@ STATIONS = "stations.json"
 
 
 def file_sha256(path: str) -> str:
+    """SHA-256 of a file, to know if the dataset changed since it was loaded."""
     h = hashlib.sha256()
     with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
+        for chunk in iter(lambda: f.read(1 << 20), b""):   # 1 MB at a time
             h.update(chunk)
     return h.hexdigest()
 
@@ -48,6 +53,7 @@ def is_loaded(conn, dataset: str, sha256: str) -> bool:
 
 
 def mark_loaded(conn, dataset: str, sha256: str, messages: int) -> None:
+    """Records in ingest_log that the dataset file was loaded to the end."""
     cur = conn.cursor()
     try:
         cur.execute(
@@ -82,6 +88,7 @@ def load_stations(conn, path: str) -> int:
 
 
 def read_stations(conn) -> dict[str, StationInfo]:
+    """The reference stations from MySQL, by station_id."""
     cur = conn.cursor()
     try:
         cur.execute("SELECT station_id, name, lat, lon, capacity FROM stations")

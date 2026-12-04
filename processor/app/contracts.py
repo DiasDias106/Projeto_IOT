@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# contracts.py: the message types passed between the threads, the flags and the reject reasons.
+# ==================================================================================================
 """Contracts between the Processor threads (PLAN.md, section 1).
 
     Bootstrap / T1 Listener --RawMessage--> raw queue --> T2 Workers --CleanRecord--> clean queue --> T3 Writer

@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# writer.py: T3 Writer, functions (2) and (4): writes to MySQL, then updates the dashboard over MQTT.
+# ==================================================================================================
 """T3 Writer (PLAN.md, sections 1, 3 and 6).
 
 Owns the only MySQL connection. Batched writes, one transaction per batch, all idempotent and
@@ -61,6 +65,7 @@ REJECTED_COLS = (
 
 
 def _insert(table: str, cols: tuple[str, ...]) -> str:
+    """Start of an INSERT statement for the given columns."""
     return (f"INSERT INTO {table} ({', '.join(cols)}) "
             f"VALUES ({', '.join(['%s'] * len(cols))}) AS new ")
 
@@ -84,6 +89,7 @@ CONNECTION_ERRORS = (mysql.connector.errors.OperationalError, mysql.connector.er
 
 
 def _event_ts(record: CleanRecord) -> datetime | None:
+    """Event time of a record (None for rejected messages)."""
     row = record.row
     if record.kind == "station_status":
         return row["ts"]
@@ -95,8 +101,10 @@ def _event_ts(record: CleanRecord) -> datetime | None:
 
 
 class Writer(threading.Thread):
+    """T3: the only thread that writes to MySQL."""
     def __init__(self, cfg: Config, clean_queue: queue.Queue, counters: LiveCounters,
                  mqtt_client: mqtt.Client, stations: Mapping[str, StationInfo], stop: threading.Event):
+        """Reads clean_queue; publishes over the shared MQTT client."""
         super().__init__(name="T3-writer", daemon=True)
         self.cfg = cfg
         self.in_queue = clean_queue
@@ -117,12 +125,13 @@ class Writer(threading.Thread):
     # ---------- main loop ----------
 
     def run(self) -> None:
+        """Loop: collects rows into batches and writes them; refreshes the live numbers."""
         log.info("starting")
         self.conn = db.connect(self.cfg)
         self._load_state()
         self.ready.set()
         while True:
-            try:
+            try:   # one row, or None after 0.2 s without rows
                 item = self.in_queue.get(timeout=0.2)
             except queue.Empty:
                 item = None
@@ -130,12 +139,15 @@ class Writer(threading.Thread):
                 if not self.batch:
                     self.batch_started = time.monotonic()
                 self.batch.append(item)
+            # Write when the batch is full, old enough, or the queue is idle
             if self.batch and (item is None or len(self.batch) >= self.cfg.writer_batch_size
                                or time.monotonic() - self.batch_started >= self.cfg.writer_flush_s):
                 self.flush()
+            # After every (re)connect to the broker, publish the state of every station again
             if self.republish.is_set():
                 self.republish.clear()
                 self._publish_all_latest()
+            # Live numbers rebuilt at most once per second
             if self.dirty and time.monotonic() - self.last_refresh >= 1.0:
                 self._safe(self.refresh)
             if self.stop_event.is_set() and not self.batch and self.in_queue.empty():
@@ -145,6 +157,7 @@ class Writer(threading.Thread):
         log.info("stopped")
 
     def _safe(self, fn) -> None:
+        """Runs fn; a lost connection is reopened, other errors are logged."""
         try:
             fn()
         except CONNECTION_ERRORS as exc:
@@ -154,6 +167,7 @@ class Writer(threading.Thread):
             log.exception("error in %s()", fn.__name__)
 
     def _reconnect(self) -> None:
+        """Closes the connection and opens a new one (retries until it works)."""
         try:
             self.conn.close()
         except Exception:
@@ -182,6 +196,7 @@ class Writer(threading.Thread):
             self.in_queue.task_done()
 
     def _write(self, batch: list[CleanRecord]) -> None:
+        """Writes a batch in one transaction (rolled back on error)."""
         cur = self.conn.cursor()
         try:
             for kind in WRITE_ORDER:
@@ -212,6 +227,7 @@ class Writer(threading.Thread):
                     record = self._db_rejected(record, str(exc))
 
     def _db_rejected(self, record: CleanRecord, error: str) -> CleanRecord:
+        """Turns a row that MySQL refused into a rejected_messages row (DB_REJECTED)."""
         payload = json.dumps(record.row, default=str, sort_keys=True).encode()
         row = {
             "received_at": datetime.now(timezone.utc).replace(tzinfo=None),
@@ -229,6 +245,7 @@ class Writer(threading.Thread):
         return CleanRecord(kind="rejected", seq=record.seq, row=row)
 
     def _rollback(self) -> None:
+        """Rolls back, ignoring errors (the connection may be gone)."""
         try:
             self.conn.rollback()
         except Exception:
@@ -236,11 +253,13 @@ class Writer(threading.Thread):
 
     @staticmethod
     def _params(record: CleanRecord) -> tuple:
+        """Values of a row in the column order of its table."""
         return tuple(record.row.get(c) for c in COLS[record.kind])
 
     # ---------- after commit ----------
 
     def _after_commit(self, batch: list[CleanRecord]) -> None:
+        """Updates the newest event time and publishes the stations whose state changed."""
         self.dirty = True
         changed: dict[str, dict[str, Any]] = {}
         for record in batch:
@@ -258,6 +277,7 @@ class Writer(threading.Thread):
             self._publish_status(sid, row)
 
     def _status_payload(self, sid: str, row: Mapping[str, Any]) -> dict[str, Any]:
+        """Message with the state of one station, for the dashboard."""
         info = self.stations.get(sid)
         return {
             "station_id": sid,
@@ -280,6 +300,7 @@ class Writer(threading.Thread):
         }
 
     def _publish_status(self, sid: str, row: Mapping[str, Any]) -> None:
+        """Publishes the state of one station (QoS 1, retained: new dashboards get it at once)."""
         # During the stage 1 load T1 is not connected yet: skip, or ~16 500 QoS 1 messages pile up.
         if not self.mqtt.is_connected():
             return
@@ -287,6 +308,7 @@ class Writer(threading.Thread):
                           json.dumps(self._status_payload(sid, row)), qos=1, retain=True)
 
     def _publish_all_latest(self) -> None:
+        """Publishes the newest state of every station."""
         for sid, row in list(self.latest.items()):
             self._publish_status(sid, row)
         log.info("published the state of %d stations", len(self.latest))
@@ -317,6 +339,7 @@ class Writer(threading.Thread):
         self.last_refresh = time.monotonic()
         cur = self.conn.cursor()
         try:
+            # Trips still open OUTLIER_LONG_S after their start (event time) are closed as NEVER_ENDED
             if self.last_event_ts is not None:
                 cutoff = self.last_event_ts - timedelta(seconds=OUTLIER_LONG_S)
                 cur.execute("UPDATE trips SET quality_flag = %s "
@@ -345,6 +368,7 @@ class Writer(threading.Thread):
         finally:
             cur.close()
 
+        # Totals over the newest state of every station
         latest = list(self.latest.values())
         self.counters.set({
             "active_trips": int(active),

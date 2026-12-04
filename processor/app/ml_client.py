@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# ml_client.py: function (3), calls to the ML service (FOURTH SERVICE) over HTTPS.
+# ==================================================================================================
 """Calls to the ML service over HTTPS (design-plan.md, section 5)."""
 from __future__ import annotations
 
@@ -13,6 +17,7 @@ log = logging.getLogger(__name__)
 def _post(cfg: Config, path: str, timeout_s: float) -> dict | None:
     """Returns the ML response, or None on failure (must not stop the Processor)."""
     try:
+        # verify=: the ML certificate must be signed by the group CA
         resp = requests.post(f"{cfg.ml_url}{path}", verify=cfg.ca_cert, timeout=timeout_s)
         resp.raise_for_status()
         return resp.json()
@@ -22,6 +27,7 @@ def _post(cfg: Config, path: str, timeout_s: float) -> dict | None:
 
 
 def _brief(assignment: dict) -> str:
+    """One-line summary of an ML assignment, for the logs."""
     return (f"at {assignment.get('at')}, usage profiles {assignment.get('stations', {}).get('usage')}, "
             f"{len(assignment.get('changed_usage_profile', []))} stations changed profile, "
             f"anomalies {assignment.get('anomalies')}, {assignment.get('trips_profiled')} trips profiled")

@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# tests/test_worker.py: validation, quality flags and rejected messages of the T2 Workers.
+# ==================================================================================================
 import json
 
 import pytest
@@ -26,11 +30,13 @@ ENDED = {"type": "trip_ended", "ts": "2024-03-13T00:29:07-04:00", "ride_id": "5B
 
 
 def run(msg, source="stage1", topic=None, raw=None):
+    """Parses one message (a dict, or raw bytes) with the test stations."""
     payload = raw if raw is not None else json.dumps(msg).encode()
     return parse(RawMessage(source=source, payload=payload, topic=topic), STATIONS)
 
 
 def with_(base, **changes):
+    """Copy of a message with some fields changed (... removes the field)."""
     msg = dict(base)
     for k, v in changes.items():
         if v is ...:
@@ -43,6 +49,7 @@ def with_(base, **changes):
 # ---------- valid messages ----------
 
 def test_status_ok():
+    """A valid station status is stored with the OK flag."""
     r = run(STATUS)
     assert r.kind == "station_status"
     assert r.row["quality_flag"] == "OK"
@@ -51,6 +58,7 @@ def test_status_ok():
 
 
 def test_trip_started():
+    """A valid trip start is stored."""
     r = run(STARTED)
     assert r.kind == "trip_started"
     assert r.row["trip_id"] == "5B1C230EE0D7DE58"
@@ -58,6 +66,7 @@ def test_trip_started():
 
 
 def test_trip_ended_ok_uses_station_coordinates():
+    """A valid trip end gets distance, energy and cost."""
     r = run(ENDED)
     assert r.kind == "trip_ended"
     assert r.row["quality_flag"] == "OK"
@@ -67,12 +76,14 @@ def test_trip_ended_ok_uses_station_coordinates():
 
 
 def test_round_trip_is_zero_km():
+    """A round trip is 0 km and uses no energy."""
     r = run(with_(ENDED, end_station_id="HB101", end_lat=40.7361, end_lng=-74.0301))
     assert r.row["distance_km"] == 0.0
     assert r.row["energy_kwh"] == 0.0
 
 
 def test_utc_timestamp_is_converted_to_local():
+    """A UTC time is converted to the dataset clock."""
     r = run(with_(STATUS, ts="2024-03-13T04:07:33Z"))
     assert r.row["ts"].isoformat() == "2024-03-13T00:07:33"
 
@@ -90,12 +101,14 @@ def test_utc_timestamp_is_converted_to_local():
     ({"ended_at": "2024-03-13T04:19:07-04:00", "duration_s": 4 * 3600}, "OUTLIER_LONG"),
 ])
 def test_trip_flags(changes, flag):
+    """Each trip problem gets its flag and the trip is kept."""
     r = run(with_(ENDED, **changes))
     assert r.kind == "trip_ended"
     assert r.row["quality_flag"] == flag
 
 
 def test_missing_end_without_coordinates_has_no_distance():
+    """Without an end there is no distance, but there is a cost."""
     r = run(with_(ENDED, end_station_id=..., end_lat=..., end_lng=...))
     assert r.row["distance_km"] is None
     assert r.row["energy_kwh"] is None
@@ -103,6 +116,7 @@ def test_missing_end_without_coordinates_has_no_distance():
 
 
 def test_trip_started_without_station_is_kept():
+    """A trip start without a station is kept."""
     r = run(with_(STARTED, start_station_id=..., start_station_name=...))
     assert r.kind == "trip_started"
     assert r.row["start_station_id"] is None
@@ -114,12 +128,14 @@ def test_trip_started_without_station_is_kept():
     ({"num_docks_available": 11}, "OVER_CAPACITY"),
 ])
 def test_status_flags(changes, flag):
+    """Each station status problem gets its flag."""
     r = run(with_(STATUS, **changes))
     assert r.kind == "station_status"
     assert r.row["quality_flag"] == flag
 
 
 def test_status_flag_priority():
+    """The first problem in the priority order wins."""
     row = dict(num_bikes_available=-1, num_ebikes_available=5, num_bikes_disabled=0,
                num_docks_available=99, num_docks_disabled=0)
     assert status_flag(row, 10) == "NEGATIVE_COUNT"
@@ -135,6 +151,7 @@ def test_status_flag_priority():
     (b"{" + b" " * MAX_PAYLOAD_BYTES + b"}", "OVERSIZE"),
 ])
 def test_rejected_raw(raw, reason):
+    """Payloads that are not valid messages are rejected, with their bytes."""
     r = run(None, raw=raw)
     assert r.kind == "rejected"
     assert r.row["reason"] == reason
@@ -156,12 +173,14 @@ def test_rejected_raw(raw, reason):
     (ENDED, {"ride_id": "x" * 40}, "INVALID_VALUE"),
 ])
 def test_rejected_fields(base, changes, reason):
+    """Missing or invalid fields are rejected with the right reason."""
     r = run(with_(base, **changes))
     assert r.kind == "rejected"
     assert r.row["reason"] == reason
 
 
 def test_rejected_keeps_station_and_seq_for_the_dashboard():
+    """A rejected message keeps its station, seq and time."""
     r = run(with_(STATUS, num_bikes_available="broken"))
     assert r.row["station_id"] == "HB101"
     assert r.row["seq"] == 1
@@ -172,17 +191,20 @@ def test_rejected_keeps_station_and_seq_for_the_dashboard():
 # ---------- MQTT topic checks ----------
 
 def test_topic_must_match_station():
+    """The station in the topic must be the one in the message."""
     r = run(STATUS, source="mqtt", topic="idc/fc15/status/JC115")
     assert r.kind == "rejected" and r.row["reason"] == "TOPIC_MISMATCH"
     assert r.row["station_id"] == "HB101"
 
 
 def test_topic_must_match_type():
+    """The topic must match the message type."""
     r = run(ENDED, source="mqtt", topic="idc/fc15/trips/started")
     assert r.kind == "rejected" and r.row["reason"] == "TOPIC_MISMATCH"
 
 
 def test_topic_ok():
+    """Messages on their right topics are accepted."""
     assert run(STATUS, source="mqtt", topic="idc/fc15/status/HB101").kind == "station_status"
     assert run(STARTED, source="mqtt", topic="idc/fc15/trips/started").kind == "trip_started"
     r = run(ENDED, source="mqtt", topic="idc/fc15/trips/ended")
@@ -190,6 +212,7 @@ def test_topic_ok():
 
 
 def test_detail_is_sanitised():
+    """The reject detail has no control characters."""
     r = run(with_(STATUS, type="bad\ntype\x00"))
     assert "\n" not in r.row["detail"] and "\x00" not in r.row["detail"]
 
@@ -197,6 +220,7 @@ def test_detail_is_sanitised():
 # ---------- whole dataset ----------
 
 def test_dataset_messages_are_never_rejected():
+    """No message of the real dataset is rejected."""
     import os
     base = os.path.join(os.path.dirname(__file__), "..", "..", "dataset-IdC-2627")
     stations = {s["station_id"]: StationInfo(s["name"], s["lat"], s["lon"], s["capacity"])

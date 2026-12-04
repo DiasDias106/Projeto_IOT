@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# listener.py: T1 Listener, function (1), receives stage 2 from the broker (FIRST SERVICE).
+# ==================================================================================================
 """T1 Listener: receive only (PLAN.md, section 1).
 
 Subscribes to status/+ and trips/+ and puts the raw payload in the raw queue. No parsing, no
@@ -28,6 +32,7 @@ class Listener:
 
     def __init__(self, cfg: Config, client: mqtt.Client, raw_queue: queue.Queue,
                  on_connected: Callable[[], None] | None = None):
+        """Registers the MQTT callbacks; on_connected runs after every (re)connect."""
         self.cfg = cfg
         self.client = client
         self.raw_queue = raw_queue
@@ -37,6 +42,7 @@ class Listener:
         client.on_message = self._on_message
 
     def _on_connect(self, client, userdata, flags, reason_code, properties):
+        """Called by paho after a connection: subscribes to the station and trip topics."""
         if reason_code.is_failure:
             log.error("broker refused the connection: %s", reason_code)
             return
@@ -47,15 +53,19 @@ class Listener:
             self.on_connected()
 
     def _on_disconnect(self, client, userdata, flags, reason_code, properties):
+        """Called by paho after a disconnection; paho reconnects by itself."""
         log.warning("disconnected from the broker (%s); reconnecting", reason_code)
 
     def _on_message(self, client, userdata, msg):
+        """Called by paho for each message: puts it in the raw queue, unchanged."""
         self.raw_queue.put(RawMessage(source="mqtt", payload=msg.payload, topic=msg.topic))
 
     def start(self) -> None:
+        """Connects to the broker and starts paho's network thread."""
         self.client.connect_async(self.cfg.mqtt_host, self.cfg.mqtt_port, keepalive=60)
         self.client.loop_start()   # retries the first connection too
 
     def stop(self) -> None:
+        """Disconnects and stops paho's network thread."""
         self.client.disconnect()
         self.client.loop_stop()

@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# tests/conftest.py: loads the settings of .env.example before the tests.
+# ==================================================================================================
 """The app reads its settings from the environment (.env). The tests use the reference values of
 .env.example, loaded here before any app module is imported, so they do not depend on the local .env."""
 from __future__ import annotations

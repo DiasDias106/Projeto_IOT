@@ -1,3 +1,7 @@
+# ==================================================================================================
+# SECOND SERVICE - Processor
+# worker.py: T2 Workers, function (2): validation, quality flags, distance, kWh and cost.
+# ==================================================================================================
 """T2 Workers (PLAN.md, sections 1, 3 and 4).
 
 Parse the JSON, validate it, set quality_flag and, for trip_ended, compute distance, kWh and cost.
@@ -52,6 +56,7 @@ STATUS_BOOLS = ("is_installed", "is_renting", "is_returning")
 
 @dataclass(frozen=True)
 class StationInfo:
+    """Reference data of one station (from stations.json)."""
     name: str
     lat: float
     lon: float
@@ -62,6 +67,7 @@ class Rejected(Exception):
     """The message cannot be stored in its own table: it goes to rejected_messages."""
 
     def __init__(self, reason: str, detail: str = ""):
+        """reason: one of REJECT_REASONS; detail: short explanation."""
         super().__init__(reason, detail)
         self.reason = reason
         # detail can echo attacker-controlled text (topic, type): keep it printable and short
@@ -71,6 +77,7 @@ class Rejected(Exception):
 # ---------- value parsers (raise Rejected("INVALID_VALUE")) ----------
 
 def _int(msg: Mapping[str, Any], key: str) -> int:
+    """An integer field (true/false are refused)."""
     v = msg[key]
     if isinstance(v, bool) or not isinstance(v, int):
         raise Rejected("INVALID_VALUE", f"{key} is not an integer")
@@ -78,6 +85,7 @@ def _int(msg: Mapping[str, Any], key: str) -> int:
 
 
 def _bool01(msg: Mapping[str, Any], key: str) -> int:
+    """A 0/1 field, returned as 0 or 1."""
     v = msg[key]
     if v in (0, 1, True, False) and not isinstance(v, float):
         return int(v)
@@ -85,6 +93,7 @@ def _bool01(msg: Mapping[str, Any], key: str) -> int:
 
 
 def _coord(msg: Mapping[str, Any], key: str, limit: float) -> float:
+    """A coordinate between -limit and limit."""
     v = msg[key]
     if isinstance(v, bool) or not isinstance(v, (int, float)) or not -limit <= v <= limit:
         raise Rejected("INVALID_VALUE", f"{key} is not a valid coordinate")
@@ -92,21 +101,24 @@ def _coord(msg: Mapping[str, Any], key: str, limit: float) -> float:
 
 
 def _opt_coord(msg: Mapping[str, Any], key: str, limit: float) -> float | None:
+    """An optional coordinate (None if missing)."""
     return None if msg.get(key) is None else _coord(msg, key, limit)
 
 
 def _ts(msg: Mapping[str, Any], key: str) -> datetime:
+    """An ISO 8601 timestamp, in the dataset clock and without offset."""
     v = msg[key]
     try:
         dt = datetime.fromisoformat(v)
     except (TypeError, ValueError):
         raise Rejected("INVALID_VALUE", f"{key} is not an ISO 8601 timestamp") from None
-    if dt.tzinfo is not None:
+    if dt.tzinfo is not None:   # e.g. UTC: converted to the dataset clock
         dt = dt.astimezone(LOCAL_TZ).replace(tzinfo=None)
     return dt.replace(microsecond=0)
 
 
 def _station_id(msg: Mapping[str, Any], key: str) -> str | None:
+    """An optional station id with a safe format."""
     v = msg.get(key)
     if v is None or v == "":
         return None
@@ -116,6 +128,7 @@ def _station_id(msg: Mapping[str, Any], key: str) -> str | None:
 
 
 def _name(msg: Mapping[str, Any], key: str) -> str | None:
+    """An optional station name, not too long."""
     v = msg.get(key)
     if v is None:
         return None
@@ -125,6 +138,7 @@ def _name(msg: Mapping[str, Any], key: str) -> str | None:
 
 
 def _enum(msg: Mapping[str, Any], key: str, allowed: tuple[str, ...]) -> str:
+    """A field that must be one of the allowed values."""
     v = msg[key]
     if v not in allowed:
         raise Rejected("INVALID_VALUE", f"{key} is not one of {', '.join(allowed)}")
@@ -134,6 +148,7 @@ def _enum(msg: Mapping[str, Any], key: str, allowed: tuple[str, ...]) -> str:
 # ---------- quality flags (first match wins) ----------
 
 def status_flag(row: Mapping[str, Any], capacity: int) -> str:
+    """Quality flag of a station status (the first problem found)."""
     if any(row[k] < 0 for k in STATUS_COUNTS):
         return "NEGATIVE_COUNT"
     if row["num_ebikes_available"] > row["num_bikes_available"]:
@@ -144,6 +159,7 @@ def status_flag(row: Mapping[str, Any], capacity: int) -> str:
 
 
 def trip_flag(row: Mapping[str, Any], known_stations: Mapping[str, Any]) -> str:
+    """Quality flag of an ended trip (the first problem found)."""
     if row["end_station_id"] is None:
         return "MISSING_END"
     if row["start_station_id"] is None:
@@ -181,6 +197,7 @@ def parse(raw: RawMessage, stations: Mapping[str, StationInfo]) -> CleanRecord:
     """Turn one raw message into one CleanRecord (valid row or rejected row). Never raises."""
     msg: Any = None
     try:
+        # 1. Size limit, before parsing
         if len(raw.payload) > MAX_PAYLOAD_BYTES:
             raise Rejected("OVERSIZE", f"{len(raw.payload)} bytes")
         try:
@@ -189,6 +206,7 @@ def parse(raw: RawMessage, stations: Mapping[str, StationInfo]) -> CleanRecord:
             raise Rejected("INVALID_JSON") from None
         if not isinstance(msg, dict):
             raise Rejected("NOT_AN_OBJECT")
+        # 2. Known message type, with every required field
         mtype = msg.get("type")
         if mtype not in REQUIRED_FIELDS:
             raise Rejected("UNKNOWN_TYPE", f"type={str(mtype)[:32]}")
@@ -196,6 +214,7 @@ def parse(raw: RawMessage, stations: Mapping[str, StationInfo]) -> CleanRecord:
         if missing:
             raise Rejected("MISSING_FIELD", ", ".join(missing))
 
+        # 3. Over MQTT, the topic must match the message (type and station)
         if raw.source == "mqtt":
             topic_type, topic_station = _expected_type(raw.topic)
             if topic_type != mtype:
@@ -207,6 +226,7 @@ def parse(raw: RawMessage, stations: Mapping[str, StationInfo]) -> CleanRecord:
         if seq <= 0:
             raise Rejected("INVALID_VALUE", "seq must be positive")
 
+        # 4. The row of its type
         if mtype == "station_status":
             return _station_status(msg, seq, raw.source, stations)
         if mtype == "trip_started":
@@ -217,6 +237,7 @@ def parse(raw: RawMessage, stations: Mapping[str, StationInfo]) -> CleanRecord:
 
 
 def _station_status(msg, seq, source, stations) -> CleanRecord:
+    """Row for station_status, with its quality flag."""
     station_id = _station_id(msg, "station_id")
     if station_id is None:
         raise Rejected("MISSING_FIELD", "station_id")
@@ -236,6 +257,7 @@ def _station_status(msg, seq, source, stations) -> CleanRecord:
 
 
 def _trip_common(msg) -> dict[str, Any]:
+    """Fields shared by trip_started and trip_ended."""
     ride_id = msg["ride_id"]
     if not isinstance(ride_id, str) or not RIDE_ID_RE.match(ride_id):
         raise Rejected("INVALID_VALUE", "ride_id has an invalid format")
@@ -251,6 +273,7 @@ def _trip_common(msg) -> dict[str, Any]:
 
 
 def _trip_started(msg, seq, source) -> CleanRecord:
+    """Row for a trip that started (ended_at stays empty)."""
     row = _trip_common(msg)
     row["started_at"] = _ts(msg, "ts")
     row["seq_start"] = seq
@@ -258,6 +281,7 @@ def _trip_started(msg, seq, source) -> CleanRecord:
 
 
 def _trip_ended(msg, seq, source, stations) -> CleanRecord:
+    """Complete trip row: distance, kWh, cost and quality flag."""
     row = _trip_common(msg)
     row.update(
         started_at=_ts(msg, "started_at"),
@@ -294,6 +318,7 @@ def _trip_ended(msg, seq, source, stations) -> CleanRecord:
 def rejected_record(raw: RawMessage, reason: str, detail: str = "", msg: Any = None) -> CleanRecord:
     """Dead-letter row. Fields are taken from the payload only when they look safe."""
     fields = msg if isinstance(msg, dict) else {}
+    # Keep only values that are safe to store (the message may be malformed or hostile)
     seq = fields.get("seq")
     seq = seq if isinstance(seq, int) and not isinstance(seq, bool) and 0 < seq < 2**63 else None
     mtype = fields.get("type")
@@ -333,14 +358,17 @@ def rejected_record(raw: RawMessage, reason: str, detail: str = "", msg: Any = N
 
 
 class Worker(QueueConsumer):
+    """T2: turns each raw message into one clean row (or a rejected row)."""
     def __init__(self, index: int, raw_queue: queue.Queue, clean_queue: queue.Queue,
                  stations: Mapping[str, StationInfo], stop: threading.Event):
+        """Reads raw_queue and writes to clean_queue."""
         super().__init__(f"T2-worker-{index}", raw_queue, stop)
         self.clean_queue = clean_queue
         # The 83 reference stations (for OUT_OF_AREA, capacity and coordinates). Filled by main.
         self.stations = stations
 
     def handle(self, item: RawMessage) -> None:
+        """Parses one message and passes its row to the Writer."""
         record = parse(item, self.stations)
         if record.kind == "rejected":
             self.log.info("rejected %s message seq=%s: %s %s", item.source, record.seq,
