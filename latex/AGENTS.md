@@ -40,7 +40,7 @@ DASHBOARD.
 
 ## What the professor asks
 
-- 4 to 6 pages. The report has 6 full pages now: only about 7 lines are free at the end. Adding
+- 4 to 6 pages. The report has 6 full pages now: the last column is full. Adding
   text means cutting text elsewhere. Check the page count after every change, and where the floats
   land: `tab:dash` and the screenshot are defined at the start of the Dashboard section, so both
   land next to the dashboard text. A new screenshot with another aspect ratio
@@ -65,7 +65,7 @@ DASHBOARD.
 | Mosquitto: install, configure, run, port 1883 (we use 8883, the MQTT over TLS port, and say why), reachable from the host (2) | II-B `sec:mqtt` |
 | Processor: 4 functions, data loading, DB, ML calls, dashboard updates (2) | II-D `sec:proc`, numbered (1) to (4) |
 | DB: engine choice justified, Docker install, tables, keys, integration (2) | II-E `sec:db`, `tab:db` |
-| ML: training, testing, validating; patterns and anomalies (2) | II-F `sec:ml` ("Treino, teste e validação", profiles mapped to high demand, low use, often empty or full) |
+| ML: training, testing, validating; patterns and anomalies (2) | II-F `sec:ml` ("Treino e atribuição", "Teste e validação", profiles mapped to high demand, low use, often empty or full) |
 | Dashboard technology (Node-RED suggested; justify only if different) (2) | III `sec:dash`, first sentence |
 | TLS on all communications (2) | II-C `sec:sec`, Fig. `fig:arch` |
 | Client 1: host or container (justify), timing, timestamps, reconnection, TLS, speed (2.1) | II-B `sec:client1` (inside MQTT) |
@@ -92,6 +92,25 @@ DASHBOARD.
 - Submission: `IdC-2627-Project-Group15.pdf` (a copy of `main.pdf`) inside
   `IdC-2627-Project-Group15.zip` with the source. Deadline: Sunday 2026-12-06 at 23:59 (the professor postponed it; the spec PDF still says
   December 4).
+
+## What must stay clear
+
+Keep these explained when editing (each one is in the report now):
+
+- MQTT: why QoS 1 (at least once; QoS 2 would avoid duplicates with more packets), how a duplicate is
+  found (`seq`) and what the Processor does with it (UNIQUE `seq`, `INSERT ... ON DUPLICATE KEY
+  UPDATE`: not counted, not rejected; no handshake of our own), and the path of a message from
+  Client 1 to the database.
+- Processor: why several threads with queues (reception never stops), and what each thread does.
+- Database: which tables grow and by one row per what, the container logs, and why every status
+  update is kept in `station_status` (what uses the history).
+- ML: what Flask is, when the training happens and who asks for it (once, then `POST /assign` every
+  6 h of event time), what is trained once and what is only assigned, why K-Means and how k is
+  chosen.
+- Configuration: every tunable value is in `.env`.
+- Security: the group CA (`scripts/gen-certs.sh`, what it signs, why the browser warns), and why
+  Node-RED uses `stackhero-mysql` (TLS to MySQL).
+- Broker capacity: only the conclusion (the queue of 50 000 holds all of stage 2).
 
 ## Authors
 
