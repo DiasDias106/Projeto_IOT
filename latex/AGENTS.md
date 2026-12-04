@@ -56,7 +56,7 @@ DASHBOARD.
 | Report: setup, communication and logic details (section 3) | II (all), III, `tab:topics`, Fig. `fig:arch` |
 | Report: main challenges and difficulties (section 3) | IV-B `sec:challenges` |
 | Report: 4 to 6 pages, scientific article template (section 3) | IEEEtran conference, 6 pages |
-| Mosquitto: install, configure, run, port 1883, reachable from the host (2) | II-C `sec:mqtt` |
+| Mosquitto: install, configure, run, port 1883 (we use 8883, the MQTT over TLS port, and say why), reachable from the host (2) | II-C `sec:mqtt` |
 | Processor: 4 functions, data loading, DB, ML calls, dashboard updates (2) | II-E `sec:proc`, numbered (1) to (4) |
 | DB: engine choice justified, Docker install, tables, keys, integration (2) | II-F `sec:db`, `tab:db` |
 | ML: training, testing, validating; patterns and anomalies (2) | II-G `sec:ml` ("Treino, teste e validação", profiles mapped to high demand, low use, often empty or full) |

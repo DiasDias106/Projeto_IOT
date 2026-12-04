@@ -79,7 +79,7 @@ Tabela~\ref{tab:new} resume os acréscimos e para que servem. Os mais importante
 \toprule
 \textbf{Requisito} & \textbf{Implementação} & \textbf{Secção} \\
 \midrule
-Broker MQTT & Mosquitto 2.0, só TLS, porta 1883 & \ref{sec:mqtt} \\ \midrule
+Broker MQTT & Mosquitto 2.0, só TLS, porta 8883 & \ref{sec:mqtt} \\ \midrule
 Cliente 1 (estações) & publisher em Python, no host, com velocidade configurável & \ref{sec:client1} \\ \midrule
 Processador & carrega a etapa~1, valida, calcula, guarda e avisa o ML e o dashboard & \ref{sec:proc} \\ \midrule
 Base de dados & MySQL 8.4, com chaves primárias e estrangeiras e índices & \ref{sec:db} \\ \midrule
@@ -145,7 +145,7 @@ System Health & (página nova) & estado dos serviços; dados por etapa; flags de
 
 A Fig.~\ref{fig:arch} mostra a arquitetura, que segue a do enunciado. A cloud é um único
 \code{docker-compose.yml} com cinco serviços numa rede privada. Só duas portas ficam abertas no
-host: 1883 (MQTT com TLS, para o Cliente~1) e 1880 (HTTPS, para os operadores). O MySQL e o ML só
+host: 8883 (MQTT com TLS, para o Cliente~1) e 1880 (HTTPS, para os operadores). O MySQL e o ML só
 se podem usar dentro da rede. Cada serviço só arranca quando os serviços de que depende estão
 prontos\extra. Os dados ficam em volumes Docker e não se perdem num reinício.
 
@@ -166,7 +166,7 @@ prontos\extra. Os dados ficam em volumes Docker e não se perdem num reinício.
 \node[draw, dashed, rounded corners=3pt, inner xsep=8pt, inner ysep=6pt, fit=(mq)(nr)(pr)(ml)(db)] (cloud) {};
 \end{scope}
 \node[anchor=west, font=\scriptsize\itshape, fill=white, inner sep=1pt, xshift=6pt] at (cloud.south west) {Docker Compose};
-\draw[->] (c1) -- node[lab]{MQTT/TLS :1883} (mq);
+\draw[->] (c1) -- node[lab]{MQTT/TLS :8883} (mq);
 \draw[<->] (c2) -- node[lab]{HTTPS :1880} (nr);
 \draw[->] ([xshift=-5mm]mq.south) -- node[lab, left=1pt]{estações} ([xshift=-5mm]pr.north);
 \draw[->] ([xshift=5mm]pr.north) -- node[lab, right=1pt]{internal/\#} ([xshift=5mm]mq.south);
@@ -284,8 +284,9 @@ muda os filtros.
 \subsection{Broker MQTT e tópicos}
 \label{sec:mqtt}
 
-Usamos a imagem oficial do Mosquitto 2.0.20, com a nossa configuração. Tem uma só porta, a 1883,
-como pede o enunciado, aberta no host para o Cliente~1, e só aceita TLS 1.2 ou mais recente. Não há
+Usamos a imagem oficial do Mosquitto 2.0.20, com a nossa configuração. Tem uma só porta, a 8883,
+aberta no host para o Cliente~1, e só aceita TLS 1.2 ou mais recente. A 8883 é a porta standard do
+MQTT sobre TLS (a 1883 é a do MQTT sem cifra). Não há
 acesso anónimo: as passwords vêm do \code{.env}, e cada cliente só tem as permissões de que precisa
 (Secção~\ref{sec:sec}). As sessões e as mensagens QoS~1 por entregar são guardadas em disco e
 sobrevivem a um reinício. Cada cliente pode ter 50\,000 mensagens em fila, em vez de 1\,000
@@ -315,7 +316,7 @@ do enunciado. Os internos levam ao dashboard o estado de cada estação e um res
 
 O Cliente~1 (\code{client1/publisher.py}) corre no host, e não num contentor (o enunciado permite as
 duas opções), porque representa as estações, que estão fora da cloud (Fig.~\ref{fig:arch}). Liga-se
-ao broker pela porta 1883, como uma estação real, o que prova que o broker é acessível a partir do
+ao broker pela porta 8883, como uma estação real, o que prova que o broker é acessível a partir do
 host. Usa TLS, verifica o certificado do broker com a CA do grupo e tem o seu utilizador. Publica
 cada linha do \code{stage2\_online.jsonl}, sem alterações, no tópico do seu tipo, com QoS~1.
 \begin{itemize}
@@ -529,7 +530,7 @@ dados, o ML só escreve os perfis e o Node-RED só lê.
 \section{Instalação e execução}
 \label{sec:install}
 
-É preciso Docker com Compose, Python 3.12 ou mais recente e as portas 1883 e 1880 livres. Em Linux
+É preciso Docker com Compose, Python 3.12 ou mais recente e as portas 8883 e 1880 livres. Em Linux
 e macOS, o \code{setup.sh} instala o que faltar. No Windows, é preciso instalar antes o Docker
 Desktop e o Python, e usar o Git Bash. Na pasta \code{project}:
 \begin{enumerate}

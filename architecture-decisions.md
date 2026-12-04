@@ -15,7 +15,7 @@ Related documents: [design-plan.md](design-plan.md) (original design),
 | # | Decision | Choice |
 |---|---|---|
 | 1 | Deployment | Docker Compose, five services on one private network |
-| 2 | Message broker | Eclipse Mosquitto 2.0, MQTT over TLS on port 1883 |
+| 2 | Message broker | Eclipse Mosquitto 2.0, MQTT over TLS on port 8883 |
 | 3 | Transport security | TLS on every connection, certificates signed by a group CA |
 | 4 | Authentication and authorisation | One user per client, no anonymous access, least-privilege ACL and DB grants |
 | 5 | Topic design | `idc/fc15/{status/<id>, trips/started, trips/ended}` in, `idc/fc15/internal/...` out |
@@ -41,7 +41,7 @@ Related documents: [design-plan.md](design-plan.md) (original design),
 subscriber/processor, a database, an ML processor and a dashboard.
 
 **Decision.** One `docker-compose.yml` with the services `mosquitto`, `processor`, `db`, `ml` and
-`nodered` on a single private bridge network. Only two ports are published on the host: 1883 (MQTT
+`nodered` on a single private bridge network. Only two ports are published on the host: 8883 (MQTT
 over TLS, for Client 1) and 1880 (HTTPS, for the operators). MySQL (3306) and the ML API (5000) are
 reachable only inside the network. Client 1 runs on the host, as the specification allows, because
 it represents devices outside the cloud.
@@ -54,20 +54,21 @@ the host is two TLS ports. Data lives in named volumes (`db_data`, `mosquitto_da
 restarts; the schema only runs on an empty volume, so a schema change needs
 `bash scripts/setup.sh --reset`.
 
-## 2. Message broker: Mosquitto over TLS on port 1883
+## 2. Message broker: Mosquitto over TLS on port 8883
 
 **Context.** The specification names Mosquitto, port 1883 and remote access from the host, and also
 requires all communication to be secure.
 
 **Decision.** The official `eclipse-mosquitto:2.0.20` image with our own configuration: a single TLS
-listener on 1883 (TLS 1.2 or newer), no plain-text listener, persistence enabled.
+listener on 8883 (TLS 1.2 or newer), no plain-text listener, persistence enabled.
 
-**Alternatives.** Port 8883, the IANA-registered port for MQTT over TLS, with or without a plain
-listener on 1883. The group chose 1883 because the specification states it explicitly. TLS is
-enabled on that port, so no unencrypted MQTT is possible. Moving to 8883 would only mean changing
-`MQTT_PORT` in `.env`.
+**Alternatives.** TLS on 1883, the port the specification names. 1883 is the IANA-registered port for
+plain MQTT and 8883 the one for MQTT over TLS, so the group uses 8883: a client that sees the port
+expects TLS. There is no plain listener, so no unencrypted MQTT is possible. The port is `MQTT_PORT`
+in `.env`.
 
-**Evidence.** A plain-text MQTT CONNECT on port 1883 receives no CONNACK (the TLS handshake fails).
+**Evidence.** A plain-text MQTT CONNECT on the broker port receives no CONNACK (the TLS handshake
+fails).
 
 ## 3. Transport security: TLS everywhere with a group CA
 
@@ -465,8 +466,8 @@ showing data.
 
 ## Limitations and open points
 
-- **MQTT port.** TLS runs on 1883, as the specification states, instead of the usual 8883. Clients
-  that assume plain MQTT on 1883 fail to connect, which is the intended behaviour.
+- **MQTT port.** The specification names 1883; the broker uses 8883, the standard port for MQTT over
+  TLS (decision 2). Setting `MQTT_PORT=1883` in `.env` moves it back.
 - **Flask development server** in the ML service. Enough for this load; a production deployment
   would use a WSGI server such as gunicorn.
 - **Single instance of each service.** No broker or database replication; the volumes are the only

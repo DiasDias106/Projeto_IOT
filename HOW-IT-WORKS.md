@@ -14,7 +14,7 @@ group's own CA.
 | Service | Technology | Role | Host port |
 |---|---|---|---|
 | `client1` | Python, paho-mqtt (runs on the host) | Replays `stage2_online.jsonl` (waits `Δts / speed`, QoS 1, reconnects) | none |
-| `mosquitto` | Eclipse Mosquitto | MQTT broker, user and password, ACL per client | `MQTT_PORT` (1883, TLS) |
+| `mosquitto` | Eclipse Mosquitto | MQTT broker, user and password, ACL per client | `MQTT_PORT` (8883, TLS) |
 | `processor` | Python, paho-mqtt, mysql-connector | Loads stage 1, validates, computes distance, kWh and cost, stores, notifies | none |
 | `db` | MySQL 8.4 | Storage. Only the processor writes data | none |
 | `ml` | Flask, scikit-learn, joblib | Station and trip profiles from the course notebooks (K-Means), anomalous stations | none |

@@ -13,7 +13,7 @@ database, data quality): [HOW-IT-WORKS.md](HOW-IT-WORKS.md). Design decisions an
 - **Windows:** install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (and start it),
   [Python 3.12+](https://www.python.org/downloads/) and [Git for Windows](https://git-scm.com/download/win).
   Run every command below in **Git Bash**.
-- Ports **1883** (MQTT) and **1880** (dashboard) free on the host.
+- Ports **8883** (MQTT over TLS) and **1880** (dashboard) free on the host.
 
 ## 1. Install (once)
 
@@ -154,7 +154,7 @@ only with the database: after changing them, run `bash scripts/setup.sh --reset`
 
 | Problem | Solution |
 |---|---|
-| port 1883 or 1880 already in use | another program uses it. Find it with `sudo ss -ltnp 'sport = :1883'` (a local mosquitto: `sudo systemctl disable --now mosquitto`), or change `MQTT_PORT` / `NODERED_PORT` in `.env` |
+| port 8883 or 1880 already in use | another program uses it. Find it with `sudo ss -ltnp 'sport = :8883'`, or change `MQTT_PORT` / `NODERED_PORT` in `.env` |
 | ports in use, but `docker ps` shows nothing | two Docker engines (Docker Desktop and the system one): `docker context use default` |
 | `.env lacks: ...` when starting | `.env` is older than the code: `bash scripts/setup.sh --no-install` adds the new settings |
 | `Access denied for user ''` in Node-RED | Node-RED runs old flows: `bash scripts/run.sh restart` |
