@@ -438,8 +438,7 @@ chegar a 0,5; senão, o cotovelo da inércia. Na etapa~1, o cotovelo decide nos 
 \begin{itemize}
 \item \textbf{Estações anómalas\extra:} em cada atualização, um Isolation Forest, sobre as variáveis
 de utilização e de operação dos últimos 7 dias, marca 5 estações: as que não se
-parecem com nenhuma outra. A Liberty Light Rail, a Grant Ave \& MLK Dr e a Bergen Ave \& Stegman St
-foram anómalas em todas as atualizações da etapa~2.
+parecem com nenhuma outra.
 \item \textbf{Perfis das viagens\extra:} quatro perfis (\emph{Short trips},
 \emph{Fast trips}, \emph{Long distances}, \emph{Round trips}), com um K-Means ($k=4$) sobre a
 duração, a distância, a velocidade, o tipo de bicicleta e o tipo de utilizador.
@@ -492,7 +491,7 @@ vazias e cheias, e as viagens, a energia e a duração por hora nas últimas 24~
 \begin{itemize}
 \item \textbf{Alarmes com três níveis\extra:} crítico (estação vazia há mais de 1~h, ou fora de
 serviço), aviso (cheia há mais de 1~h) e informação (as 5 estações com mais partidas nas últimas
-3~h, e as estações sem partidas em 24~h). O operador vê primeiro o mais urgente.
+3~h, e as estações sem partidas em 24~h).
 \item \textbf{Mapa Live\extra:} cada estação tem a cor do seu estado (normal, vazia, cheia ou
 fora de serviço).
 \item \textbf{Um quadrado por estação\extra,} com a ocupação. Pode ordenar-se pela ocupação, pelo
