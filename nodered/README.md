@@ -12,7 +12,7 @@ flowchart LR
 
     subgraph nr["Node-RED (data/flows.json; settings.js: HTTPS, editor login)"]
         LIVE["Live Operations<br/>KPIs, 24 h trends, alarms,<br/>occupancy tiles"]
-        PROFILES["Station Profiles<br/>map, profiles, anomalies,<br/>profile changes"]
+        PROFILES["Station Profiles<br/>map, usage, operation and<br/>rhythm profiles, anomalies,<br/>profile changes"]
         HIST["Historical Analytics<br/>volume, energy, revenue,<br/>station table, filters"]
         HEALTH["System Health<br/>broker, database, live feed,<br/>ML, data quality"]
         LIVE -- "link: feed and broker state" --> HEALTH
