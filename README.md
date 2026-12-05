@@ -59,7 +59,7 @@ python client1/publisher.py
 ```
 
 At the default speed (600×, set in `.env`) the three days take about 7 minutes. The dashboard updates
-while it runs. `--speed 0` sends without waiting.
+while it runs. `--speed 0` sends without waiting (only used for loading tests).
 
 ## 5. Stop, restart, start over
 
