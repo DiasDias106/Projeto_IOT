@@ -59,7 +59,7 @@ python client1/publisher.py
 ```
 
 At the default speed (600×, set in `.env`) the three days take about 7 minutes. The dashboard updates
-while it runs. `--speed 0` sends without waiting.
+while it runs. `--speed 0` sends without waiting (only used for loading tests).
 
 ## 5. Stop, restart, start over
 
@@ -105,7 +105,7 @@ paths; it does nothing on Linux and macOS):
 MSYS_NO_PATHCONV=1 docker compose run --rm --no-deps -v "$PWD/ml/tests:/srv/tests:ro" -v "$PWD/dataset-IdC-2627:/dataset-IdC-2627:ro" ml sh -c "pip install -q --root-user-action=ignore pytest && python -m pytest -q -p no:cacheprovider tests"
 ```
 
-Expected: `11 passed`.
+Expected: `22 passed`.
 
 ### Broker security (services running)
 
