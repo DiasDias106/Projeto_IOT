@@ -6,44 +6,56 @@
 
 Three clusterings of the stations, each answering its own question with its own features:
 
-  usage   how much and how people use the station: 10 features       K-Means, k = 4
-  oper    what state the station is in (time-weighted): 5 features   K-Means, k = 3
+  usage   how much and how people use the station: 10 features       K-Means
+  oper    what state the station is in (time-weighted): 5 features   K-Means
   rhythm  shape of the weekday: share of departures and of arrivals
-          in each hour of the day (48 values)                        K-Means, k = 3
+          in each hour of the day (48 values)                        K-Means
 
 Skewed positive features are log-transformed (log1p) and the usage and operation features are
-standardised. K-Means cluster numbers are arbitrary, so every cluster is named with rules on its
-profile. The fitted scaler, model and names are saved, and new
-data is assigned to the same profiles with predict(), without clustering again.
+standardised. The number of profiles k of each model is chosen from the data (choose_k.py). K-Means
+cluster numbers are arbitrary, so every cluster is named from the features where it differs most
+from all the stations (names.py). The fitted scaler, model and names are saved, and new data is
+assigned to the same profiles with predict(), without clustering again.
 """
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from sklearn.cluster import KMeans
-from sklearn.metrics import adjusted_rand_score, silhouette_score
+from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
 
+from . import choose_k, names as naming
 from .data import NotReady, Tables
 
-SEED = 42     # fixed seed: the same profiles on every run
-N_INIT = 50   # K-Means restarts
+SEED = 42             # fixed seed: the same profiles on every run
+N_INIT = 50           # K-Means restarts
+BOOT_N_INIT = 10      # K-Means restarts of each bootstrap model (stability)
+STABILITY_BOOTS = 100  # bootstrap samples per k
 USAGE_FEATURES = ["turnover", "net_flow", "am_balance", "pm_balance", "weekend_share",
                   "med_duration", "med_distance", "ebike_share", "casual_share", "round_share"]
 OPER_FEATURES = ["occupancy", "empty_share", "full_share", "bikes_disabled", "energy_wh_day"]
 LOG_FEATURES = ["turnover", "med_duration", "bikes_disabled", "energy_wh_day"]
 REPORT_ONLY = ["departures", "arrivals", "docks_disabled", "energy_kwh_week"]   # reported, not clustered
-K = {"usage": 4, "oper": 3, "rhythm": 3}
 AM_PEAK, PM_PEAK = range(7, 10), range(16, 20)
 HOURS = range(24)
 
-# Profile ids are positions in these lists. Usage profiles are listed by increasing turnover, so
-# id 0 is the least used, as the dashboard expects.
-ORDER = {
-    "usage": ["Low-use", "Leisure", "Busy residential", "Commuter destination"],
-    "oper": ["Often empty", "Balanced", "Often full"],
-    "rhythm": ["Morning origin", "Morning destination", "All-day mix"],
+# Phrases that name a profile when a feature is high or low (names.py), the name of a profile close
+# to the average, and the value that orders the profile ids: usage ids follow the turnover, so id 0
+# is the least used profile, as the dashboard expects.
+PHRASES = {
+    "usage": {"turnover": ("high demand", "low use"), "net_flow": ("net receiver", "net sender"),
+              "am_balance": ("morning destination", "morning origin"),
+              "pm_balance": ("evening destination", "evening origin"),
+              "weekend_share": ("weekend use", "weekday use"), "med_duration": ("long trips", "short trips"),
+              "med_distance": ("long distances", "short distances"), "ebike_share": ("e-bikes", "classic bikes"),
+              "casual_share": ("casual users", "members"), "round_share": ("round trips", "one-way trips")},
+    "oper": {"occupancy": ("high occupancy", "low occupancy"), "empty_share": ("often empty", "rarely empty"),
+             "full_share": ("often full", "rarely full"), "bikes_disabled": ("disabled bikes", None),
+             "energy_wh_day": ("high energy", "low energy")},
+    "rhythm": {"am_dep": ("morning origin", None), "am_arr": ("morning destination", None),
+               "pm_dep": ("evening origin", None), "pm_arr": ("evening destination", None)},
 }
+NEUTRAL = {"usage": "average use", "oper": "balanced", "rhythm": "all-day mix"}
 
 
 # ---------------------------------------------------------------- features
@@ -127,59 +139,28 @@ def station_features(tables: Tables) -> tuple[pd.DataFrame, pd.DataFrame, pd.Dat
     return features, dep_share, arr_share
 
 
-# ---------------------------------------------------------------- naming rules
+# ---------------------------------------------------------------- names of the rhythm profiles
 
-def name_usage_clusters(prof: pd.DataFrame) -> dict[int, str]:
-    """prof: median usage features per cluster."""
-    names, left = {}, list(prof.index)
-    for rule, name in [(("am_balance", "max"), "Commuter destination"),   # bikes arrive in the morning
-                       (("turnover", "min"), "Low-use"),
-                       (("casual_share", "max"), "Leisure"),
-                       (None, "Busy residential")]:
-        if rule is None:
-            c = left[0]
-        else:
-            col, how = rule
-            c = prof.loc[left, col].idxmax() if how == "max" else prof.loc[left, col].idxmin()
-        names[int(c)] = name
-        left.remove(c)
-    return names
-
-
-def name_oper_clusters(prof: pd.DataFrame) -> dict[int, str]:
-    """prof: median operation features per cluster."""
-    c_full = prof["full_share"].idxmax()
-    c_empty = prof.drop(c_full)["empty_share"].idxmax()
-    names = {int(c_full): "Often full", int(c_empty): "Often empty"}
-    names.update({int(c): "Balanced" for c in prof.index if c not in (c_full, c_empty)})
-    return names
-
-
-def name_rhythm_clusters(dep_share: pd.DataFrame, arr_share: pd.DataFrame, labels) -> dict[int, str]:
-    """Names the rhythm clusters by their share of morning departures and arrivals."""
-    am = list(AM_PEAK)
-    prof = pd.DataFrame({"am_dep": dep_share[am].sum(axis=1), "am_arr": arr_share[am].sum(axis=1)}).groupby(
-        np.asarray(labels)).mean()
-    c_orig = prof["am_dep"].idxmax()
-    c_dest = prof.drop(c_orig)["am_arr"].idxmax()
-    names = {int(c_orig): "Morning origin", int(c_dest): "Morning destination"}
-    names.update({int(c): "All-day mix" for c in prof.index if c not in (c_orig, c_dest)})
-    return names
+def rhythm_description(dep_share: pd.DataFrame, arr_share: pd.DataFrame) -> pd.DataFrame:
+    """Share of the weekday departures and arrivals of each station in the morning and evening peaks
+    (the features that name the rhythm profiles)."""
+    am, pm = list(AM_PEAK), list(PM_PEAK)
+    return pd.DataFrame({"am_dep": dep_share[am].sum(axis=1), "am_arr": arr_share[am].sum(axis=1),
+                         "pm_dep": dep_share[pm].sum(axis=1), "pm_arr": arr_share[pm].sum(axis=1)})
 
 
 # ---------------------------------------------------------------- fit and assign
 
-def bootstrap_stability(z: np.ndarray, k: int, n_boot: int = 100, seed: int = SEED) -> float:
-    """Mean adjusted Rand index between the reference clustering and models fitted on bootstrap
-    samples of the stations. 1 = always the same grouping."""
-    rng = np.random.default_rng(seed)
-    reference = KMeans(n_clusters=k, n_init=N_INIT, random_state=seed).fit_predict(z)
-    scores = []
-    for b in range(n_boot):
-        sample = rng.choice(len(z), size=len(z), replace=True)   # stations drawn with replacement
-        model = KMeans(n_clusters=k, n_init=10, random_state=b).fit(z[sample])
-        scores.append(adjusted_rand_score(reference, model.predict(z)))
-    return float(np.mean(scores))
+def _choose(z: np.ndarray, kind: str, stability_boots: int) -> choose_k.Choice:
+    """K-Means with k chosen from the data (choose_k.py)."""
+    return choose_k.choose(z, choose_k.kmeans(N_INIT), choose_k.kmeans(BOOT_N_INIT), stability_boots, name=kind)
+
+
+def _model_entry(choice: choose_k.Choice, names: dict[int, str], order: list[str]) -> dict:
+    """The fitted model, its names and its measures, as saved in the model file."""
+    s = choice.chosen
+    return {"model": choice.model, "names": names, "order": order, "silhouette": s.silhouette,
+            "stability": s.stability, "k_choice": choice.summary()}
 
 
 def matrix(features: pd.DataFrame, m: dict) -> np.ndarray:
@@ -191,7 +172,8 @@ def matrix(features: pd.DataFrame, m: dict) -> np.ndarray:
 
 
 def _fit_scaled(features: pd.DataFrame, columns: list[str], kind: str, stability_boots: int) -> dict:
-    """Fits one scaled K-Means model (usage or operation) and names its clusters."""
+    """Fits one scaled K-Means model (usage or operation), with k chosen from the data, and names
+    its clusters."""
     x = features[columns].astype(float)
     medians = x.median()
     x = x.fillna(medians)
@@ -199,29 +181,29 @@ def _fit_scaled(features: pd.DataFrame, columns: list[str], kind: str, stability
     x[logs] = np.log1p(x[logs])   # skewed features
     scaler = StandardScaler().fit(x)
     z = scaler.transform(x)
-    km = KMeans(n_clusters=K[kind], n_init=N_INIT, random_state=SEED).fit(z)
-    prof = features.groupby(km.labels_)[columns].median()
-    names = name_usage_clusters(prof) if kind == "usage" else name_oper_clusters(prof)
+    choice = _choose(z, kind, stability_boots)
+    order_by = features["turnover"] if kind == "usage" else features["occupancy"]   # ids: least used / emptiest first
+    names, order = naming.name_clusters(pd.DataFrame(z, columns=columns, index=features.index),
+                                        choice.model.labels_, PHRASES[kind], NEUTRAL[kind], order_by)
     return {"kind": kind, "features": columns, "log_features": logs, "medians": medians.to_dict(),
-            "scaler": scaler, "model": km, "names": names, "order": ORDER[kind],
-            "silhouette": float(silhouette_score(z, km.labels_)),
-            "stability": bootstrap_stability(z, K[kind], stability_boots) if stability_boots else None}
+            "scaler": scaler, **_model_entry(choice, names, order)}
 
 
 def fit(features: pd.DataFrame, dep_share: pd.DataFrame, arr_share: pd.DataFrame,
-        stability_boots: int = 100) -> dict[str, dict]:
+        stability_boots: int = STABILITY_BOOTS) -> dict[str, dict]:
     """The three station models, fitted on the training window (the offline dataset)."""
-    if len(features) <= max(K.values()):
+    if len(features) <= choose_k.K_MIN:
         raise NotReady("not enough stations to cluster")
     models = {"usage": _fit_scaled(features, USAGE_FEATURES, "usage", stability_boots),
               "oper": _fit_scaled(features, OPER_FEATURES, "oper", stability_boots)}
     shares = np.hstack([dep_share.to_numpy(), arr_share.to_numpy()])     # shares: no scaling needed
-    km = KMeans(n_clusters=K["rhythm"], n_init=N_INIT, random_state=SEED).fit(shares)
-    models["rhythm"] = {
-        "kind": "rhythm", "features": [f"dep_h{x:02d}" for x in HOURS] + [f"arr_h{x:02d}" for x in HOURS],
-        "model": km, "names": name_rhythm_clusters(dep_share, arr_share, km.labels_), "order": ORDER["rhythm"],
-        "silhouette": float(silhouette_score(shares, km.labels_)),
-        "stability": bootstrap_stability(shares, K["rhythm"], stability_boots) if stability_boots else None}
+    choice = _choose(shares, "rhythm", stability_boots)
+    desc = rhythm_description(dep_share, arr_share)
+    names, order = naming.name_clusters(desc, choice.model.labels_, PHRASES["rhythm"], NEUTRAL["rhythm"],
+                                        desc["am_arr"] - desc["am_dep"])   # ids: from morning origins to destinations
+    models["rhythm"] = {"kind": "rhythm",
+                        "features": [f"dep_h{x:02d}" for x in HOURS] + [f"arr_h{x:02d}" for x in HOURS],
+                        **_model_entry(choice, names, order)}
     return models
 
 
@@ -252,7 +234,9 @@ def summary(models: dict[str, dict], features: pd.DataFrame, labels: pd.DataFram
         m = models[kind]
         col = f"{kind}_profile"
         sizes = labels[col].value_counts()
-        entry = {"k": len(m["order"]), "silhouette": round(m["silhouette"], 3),
+        choice = m["k_choice"]
+        entry = {"k": len(m["order"]), "k_chosen_by": choice["reason"], "elbow": choice["elbow"],
+                 "silhouette": round(m["silhouette"], 3),
                  "stability_ari": None if m.get("stability") is None else round(m["stability"], 2),
                  "stations": {p: int(sizes.get(p, 0)) for p in m["order"]}}
         if kind != "rhythm":

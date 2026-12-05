@@ -14,7 +14,7 @@ flowchart LR
 
     subgraph mysql["MySQL 8.4 (require_secure_transport = ON)"]
         DATA[("stations, station_status, trips,<br/>rejected_messages, ingest_log")]
-        PROFILES[("station_clusters,<br/>trip_profiles")]
+        PROFILES[("station_clusters,<br/>trip_profiles, k_choice")]
         VIEW["v_data_quality<br/>(view over the 3 data tables)"]
         DATA --> VIEW
     end
@@ -75,6 +75,15 @@ erDiagram
         varchar trip_id PK
         varchar profile
         datetime model_at
+    }
+    k_choice {
+        datetime trained_at PK
+        varchar model PK "usage, oper, rhythm, trip"
+        varchar algorithm PK
+        tinyint k PK
+        double silhouette
+        double stability
+        boolean chosen
     }
     rejected_messages {
         bigint id PK

@@ -5,7 +5,7 @@
 # ==================================================================================================
 # One user per service, all required to use TLS.
 # Only the Processor writes the data; ML reads everything and writes only the profiles
-# (station_clusters, trip_profiles); Node-RED only reads.
+# (station_clusters, trip_profiles) and the choice of k (k_choice); Node-RED only reads.
 set -e
 
 mysql -uroot -p"$MYSQL_ROOT_PASSWORD" <<SQL
@@ -18,6 +18,7 @@ CREATE USER IF NOT EXISTS '${DB_ML_USER}'@'%' IDENTIFIED BY '${DB_ML_PASSWORD}' 
 GRANT SELECT ON \`${MYSQL_DATABASE}\`.* TO '${DB_ML_USER}'@'%';
 GRANT INSERT, DELETE ON \`${MYSQL_DATABASE}\`.station_clusters TO '${DB_ML_USER}'@'%';
 GRANT INSERT, DELETE ON \`${MYSQL_DATABASE}\`.trip_profiles TO '${DB_ML_USER}'@'%';
+GRANT INSERT, DELETE ON \`${MYSQL_DATABASE}\`.k_choice TO '${DB_ML_USER}'@'%';
 
 -- Node-RED: read only
 CREATE USER IF NOT EXISTS '${DB_NODERED_USER}'@'%' IDENTIFIED BY '${DB_NODERED_PASSWORD}' REQUIRE SSL;

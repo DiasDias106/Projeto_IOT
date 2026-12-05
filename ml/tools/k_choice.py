@@ -1,11 +1,12 @@
 # ==================================================================================================
 # FOURTH SERVICE - Machine Learning
-# tools/k_choice.py: compares values of k for the station profiles (run by hand, not by the service).
+# tools/k_choice.py: shows the choice of k on the stage 1 data (run by hand, without the database).
 # ==================================================================================================
-"""Choice of k for the station profiles: other values of k on the stage 1 data (same features, scaling and seed as the service).
+"""Choice of k on the stage 1 data, read from the dataset files (no database).
 
-For each k it prints the silhouette, the bootstrap stability (adjusted Rand index, 100 resamples) and
-the cluster sizes; for the usage model it also shows where the stations of the four k = 4 profiles go.
+Fits the four clustering models as the service does at training (choose_k.py) and prints, for each
+k tested, the inertia, the silhouette, the bootstrap stability (adjusted Rand index), the share of
+the smallest cluster and whether the k is valid, then the chosen k, why, and the profile names.
 Run from ml/ (python tools/k_choice.py) or in the ml image (see ml/README.md).
 """
 import json
@@ -14,11 +15,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
-from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
-from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 # Settings of the app: from .env on the host (.env.example if there is none); in the image, from Compose
@@ -29,11 +26,10 @@ if _env_file.exists():
         _key, _sep, _value = _line.partition("=")
         if _sep and _value and not _line.lstrip().startswith("#"):
             os.environ.setdefault(_key.strip(), _value.strip())
-from app import data, station_profiles as sp  # noqa: E402
+from app import data, station_profiles as sp, trip_profiles as tp  # noqa: E402
 
 DATASET = Path(__file__).resolve().parents[2] / "dataset-IdC-2627"
 STAGE1 = data.Window(datetime(2024, 3, 13), datetime(2024, 3, 20))
-KS = {"usage": range(3, 7), "oper": range(2, 6)}
 
 
 def read_stage1(stations: pd.DataFrame) -> data.Tables:
@@ -47,35 +43,27 @@ def read_stage1(stations: pd.DataFrame) -> data.Tables:
     return data.Tables(stations, data.prepare_trips(trips, stations), data.prepare_intervals(status, STAGE1), STAGE1)
 
 
-def scaled(features: pd.DataFrame, columns: list[str]) -> np.ndarray:
-    """Scaled feature matrix, prepared as in station_profiles (medians, log1p, standard scaler)."""
-    x = features[columns].astype(float)
-    x = x.fillna(x.median())
-    logs = [c for c in sp.LOG_FEATURES if c in columns]
-    x[logs] = np.log1p(x[logs])
-    return StandardScaler().fit_transform(x)
+def show(kind: str, model: dict) -> None:
+    """Prints the measures of every k and the choice of one model."""
+    c = model["k_choice"]
+    print(f"\n{kind}: k = {c['k']}, chosen by the {c['reason']} (elbow at k = {c['elbow']})")
+    print("    k    inertia  silhouette  stability  smallest  valid")
+    for r in c["scores"]:
+        stability = "-" if r["stability"] is None else f"{r['stability']:.2f}"
+        silhouette = "-" if r["silhouette"] is None else f"{r['silhouette']:.3f}"
+        print(f"  {r['k']:3d} {r['inertia']:10.2f}  {silhouette:>10}  {stability:>9}  {r['min_share']:7.1%}  "
+              f"{'yes' if r['valid'] else 'no':>5}{'  <- chosen' if r['chosen'] else ''}")
+    print("  profiles (by id):", "; ".join(model["order"]))
 
 
 def main() -> None:
-    """Prints silhouette, stability and cluster sizes for each k."""
+    """Fits the station and trip models on stage 1 and prints their choice of k."""
     stations = pd.DataFrame(json.load(open(DATASET / "stations.json"))).set_index("station_id").sort_index()
-    features, _, _ = sp.station_features(read_stage1(stations))
-    for kind, columns in (("usage", sp.USAGE_FEATURES), ("oper", sp.OPER_FEATURES)):
-        z = scaled(features, columns)
-        print(f"\n{kind}: k, silhouette, stability, cluster sizes")
-        labels = {}
-        for k in KS[kind]:
-            labels[k] = KMeans(n_clusters=k, n_init=sp.N_INIT, random_state=sp.SEED).fit_predict(z)
-            sizes = sorted((int(n) for n in np.bincount(labels[k])), reverse=True)
-            print(f"  k={k}  {silhouette_score(z, labels[k]):.3f}  {sp.bootstrap_stability(z, k):.2f}  {sizes}")
-        if kind == "usage":
-            k4 = sp.K["usage"]
-            names = sp.name_usage_clusters(features.groupby(labels[k4])[columns].median())
-            profile = pd.Series([names[int(c)] for c in labels[k4]], index=features.index, name="k=4 profile")
-            for k in KS[kind]:
-                if k != k4:
-                    print(f"\nk=4 profiles (rows) against the k={k} clusters (columns)")
-                    print(pd.crosstab(profile, pd.Series(labels[k], index=features.index, name="")).to_string())
+    tables = read_stage1(stations)
+    models = sp.fit(*sp.station_features(tables))
+    for kind in ("usage", "oper", "rhythm"):
+        show(kind, models[kind])
+    show("trip", tp.fit(tables.trips))
 
 
 if __name__ == "__main__":
