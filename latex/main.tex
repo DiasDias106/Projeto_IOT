@@ -318,6 +318,7 @@ e hora, pelo início e fim das viagens, e pela flag). Os tempos ficam em hora lo
 \code{trips} (\code{trip\_id}) & viagem, com distância, kWh, custo e flag (25\,148 terminadas) \\ \midrule
 \code{station\_clusters} & estação, em cada atualização dos perfis \\ \midrule
 \code{trip\_profiles}\extra & viagem terminada: o seu perfil \\ \midrule
+\code{k\_choice}\extra & $k$ testado em cada treino, com as medidas \\ \midrule
 \code{rejected\_messages}\extra & mensagem rejeitada, com o payload original e o motivo \\ \midrule
 \code{ingest\_log} & ficheiro carregado até ao fim (SHA-256) \\ \midrule
 \code{v\_data\_quality}\extra & vista: problemas nos dados por estação \\
@@ -372,7 +373,8 @@ num total de 1\,005 bicicletas movidas pelo operador. Ficam no histórico de est
 tratadas como viagens.
 \item \textbf{Estado das estações\extra:} marcamos \code{OVER\_CAPACITY} quando as bicicletas, os
 docks livres e os docks avariados passam a capacidade. São 931 de 23\,282 registos (4,0\%), em
-poucas estações. A capacidade dessas estações deve estar desatualizada.
+82 das 83 estações (31 com pelo menos 10). A causa provável é uma capacidade desatualizada no
+\code{stations.json}.
 \item \textbf{Mensagens rejeitadas\extra:} as mensagens que não se podem guardar (JSON inválido,
 campo em falta, estação desconhecida, tópico diferente do payload) vão para
 \code{rejected\_messages}, com o payload original. Nenhuma mensagem do dataset foi rejeitada.
@@ -385,7 +387,7 @@ O serviço de ML é uma API HTTPS feita em Flask, uma framework web leve de Pyth
 endpoint é uma função. Usa o scikit-learn e guarda os modelos num volume Docker (joblib).
 
 \textbf{Perfis das estações.} Para cada estação calculamos três grupos de variáveis, cada um com o
-seu K-Means: utilização ($k=4$), operação ($k=3$) e ritmo ao longo do dia ($k=3$). Usamos o
+seu K-Means: utilização ($k=4$), operação ($k=4$) e ritmo ao longo do dia ($k=2$). Usamos o
 K-Means porque cada perfil é um centróide: o centróide descreve o perfil pelas suas variáveis, e uma
 estação nova é atribuída ao centróide mais próximo, sem repetir o clustering. A
 Tabela~\ref{tab:ml} mostra os perfis de utilização.
@@ -397,22 +399,23 @@ Tabela~\ref{tab:ml} mostra os perfis de utilização.
 \footnotesize
 \begin{tabular}{@{}lrrr>{\raggedright\arraybackslash}p{0.28\columnwidth}@{}}
 \toprule
-\textbf{Perfil} & \textbf{Est.} & \textbf{Viag.} & \textbf{Elétr.} & \textbf{Exemplos} \\
+\textbf{Perfil} & \textbf{Est.} & \textbf{Mov.} & \textbf{Elétr.} & \textbf{Exemplos} \\
 \midrule
-Commuter destination & 17 & 4,47 & 41\% & Grove St PATH \\ \midrule
-Busy residential & 37 & 3,43 & 44\% & Hamilton Park \\ \midrule
-Leisure & 15 & 2,79 & 59\% & 14 St Ferry \\ \midrule
-Low-use & 14 & 1,26 & 72\% & Hilltop \\
+Morning destination & 17 & 4,47 & 41\% & Grove St PATH \\ \midrule
+Short trips & 37 & 3,43 & 44\% & Hamilton Park \\ \midrule
+Casual users & 15 & 2,79 & 59\% & 14 St Ferry \\ \midrule
+Net sender & 14 & 1,26 & 72\% & Hilltop \\
 \bottomrule
-\multicolumn{5}{@{}p{0.95\columnwidth}@{}}{\scriptsize Viag.: viagens por dock por dia. Elétr.: viagens em bicicleta elétrica. Medianas por estação. No dashboard, estes perfis têm os números 3, 2, 1 e 0.}
+\multicolumn{5}{@{}p{0.95\columnwidth}@{}}{\scriptsize Mov.: partidas e chegadas por dock por dia. Elétr.: viagens em bicicleta elétrica. Medianas por estação. No dashboard, estes perfis têm os números 3, 2, 1 e 0.}
 \end{tabular}
 \end{table}
 
-As \emph{Commuter destination} ficam junto às estações de comboio, de metro ligeiro e de barco: recebem
-bicicletas de manhã e perdem-nas à tarde. As \emph{Busy residential} fazem o inverso, e as
-\emph{Leisure} ficam junto a parques e ao rio. Assim, os perfis mostram as
-estações com procura elevada (\emph{Commuter destination}), as pouco usadas (\emph{Low-use}) e, nos
-perfis de operação, as muitas vezes vazias ou cheias (\emph{Often empty}, \emph{Often full}).
+Cada perfil tem o nome da variável em que mais se afasta da média. As \emph{Morning destination}
+recebem bicicletas na ponta da manhã, e muitas ficam junto às estações de comboio e de barco; as
+\emph{Casual users} têm mais utilizadores ocasionais; as \emph{Net sender} perdem mais bicicletas do
+que recebem. Assim, os perfis mostram as estações com procura elevada (\emph{Morning destination}),
+as pouco usadas (\emph{Net sender}) e, nos perfis de operação, as muitas vezes vazias ou cheias
+(\emph{Often empty}, \emph{Often full}).
 
 \textbf{Treino e atribuição.} O treino é feito uma só vez: quando acaba de carregar a etapa~1, ou
 se ainda não há perfis, o processador pede \code{POST /train}, e o ML treina os modelos com os
@@ -420,31 +423,29 @@ se ainda não há perfis, o processador pede \code{POST /train}, e o ML treina o
 cada 6~h de event time. O ML calcula as variáveis dos últimos 7 dias, atribui cada estação ao perfil
 mais próximo e dá um perfil a cada viagem terminada desde o pedido anterior. Como os modelos não são
 treinados de novo, cada perfil mantém o seu significado, e a sua evolução pode ser comparada. Na
-etapa~2 houve 11 atualizações, com 0 a 6 estações a mudar de perfil em cada uma.
+etapa~2 houve 11 atualizações, com 0 a 5 estações a mudar de perfil em cada uma.
 
 \textbf{Teste e validação.} Em cada atualização, a silhueta dos perfis na nova janela aparece no
 dashboard. Validamos também a estabilidade (índice de Rand ajustado em 100 reamostragens: 0,60 na
-utilização) e o significado dos perfis. Os 11 testes do ML comparam as tabelas, as variáveis, os perfis e
-a silhueta da etapa~1 com valores de referência.
+utilização) e o significado dos perfis. Os 22 testes do ML verificam as tabelas, as variáveis, a
+escolha de $k$ (na etapa~1 e em dados sintéticos) e os perfis.
 
-\textbf{Escolha de $k$\extra.} Comparámos $k$ de 3 a 6 na utilização e de 2 a 5 na operação, com a
-silhueta, a estabilidade e o tamanho dos grupos. Com $k=3$ na utilização, a silhueta é melhor
-(0,27), mas 16 das 17 \emph{Commuter destination} juntam-se às \emph{Busy residential}, e perde-se o
-perfil mais útil para o rebalanceamento; com $k=5$ ou 6, só os perfis \emph{Leisure} e
-\emph{Low-use} se dividem em grupos de 4 a 8 estações. Na operação, $k=3$ é o menor valor que separa
-as estações muitas vezes vazias das muitas vezes cheias.
+\textbf{Escolha de $k$\extra.} Em cada treino, o ML testa $k$ de 2 a 10 (\code{k\_choice}). Um $k$ é válido se o perfil mais pequeno tiver pelo menos 5\% das estações
+e o índice de Rand ajustado for pelo menos 0,5. Entre os válidos, escolhe a melhor silhueta se ela
+chegar a 0,5; senão, o cotovelo da inércia. Na etapa~1, o cotovelo decide nos quatro modelos.
 
 \textbf{Acrescentámos:}
 \begin{itemize}
 \item \textbf{Estações anómalas\extra:} em cada atualização, um Isolation Forest, sobre as variáveis
-de utilização e de operação dos últimos 7 dias, marca 5\% das estações (4 das 83): as que não se
+de utilização e de operação dos últimos 7 dias, marca 5 estações: as que não se
 parecem com nenhuma outra. A Liberty Light Rail, a Grant Ave \& MLK Dr e a Bergen Ave \& Stegman St
 foram anómalas em todas as atualizações da etapa~2.
-\item \textbf{Perfis das viagens\extra:} seis perfis, com um K-Means ($k=6$) sobre a
+\item \textbf{Perfis das viagens\extra:} quatro perfis (\emph{Short trips},
+\emph{Fast trips}, \emph{Long distances}, \emph{Round trips}), com um K-Means ($k=4$) sobre a
 duração, a distância, a velocidade, o tipo de bicicleta e o tipo de utilizador.
 \item \textbf{Deteção de drift\extra:} compara a proporção de cada perfil de viagem
-nas últimas 24~h com o intervalo da etapa~1. No último dia, detetou mais viagens curtas em
-bicicleta elétrica do que em qualquer dia útil da etapa~1 (27,5\%, contra 18\% a 23\%).
+nas últimas 24~h com o intervalo da etapa~1. No último dia, detetou mais \emph{Fast trips} do que
+em qualquer dia útil da etapa~1 (35,5\%, contra 28\% a 33\%).
 \end{itemize}
 
 \section{Dashboard}
@@ -596,8 +597,8 @@ comuns; o \code{architecture-decisions.md}, as decisões e os testes.
 operadores (\code{/ui}) pode ser visto, sem alterar nada, por quem chegar à porta 1880.
 \item \textbf{Estimativas:} a energia usa a linha reta (0~km nas viagens circulares), o custo ignora
 as quotas anuais dos membros e, nas falhas de comunicação, o último estado mantém-se.
-\item \textbf{ML:} os perfis são tendências, e não grupos bem separados (silhueta entre 0,14 e
-0,23). Foram treinados numa só semana de março: não captam as estações do ano.
+\item \textbf{ML:} os perfis são tendências, e não grupos bem separados (silhueta entre 0,19 e
+0,26). Foram treinados numa só semana de março: não captam as estações do ano.
 \end{itemize}
 
 \subsection{Principais desafios}
@@ -621,7 +622,7 @@ ficaram estáveis e comparáveis.
 Num clone limpo (Windows~11, Docker Desktop), o \code{setup.sh} e o \code{run.sh} instalaram
 e arrancaram a plataforma em cerca de 3~min. Usámos testes
 unitários (pytest) e um script de segurança\extra: 57 testes do processador (cálculos, validação e
-flags), incluindo um com as 73\,580 mensagens do dataset; 11 testes do ML (Secção~\ref{sec:ml}); e 10 verificações de segurança (Secção~\ref{sec:sec}).
+flags), incluindo um com as 73\,580 mensagens do dataset; 22 testes do ML (Secção~\ref{sec:ml}); e 10 verificações de segurança (Secção~\ref{sec:sec}).
 Só com a etapa~1 carregada, a etapa~2, a \code{-{}-speed 1200}, guardou as 19\,856
 mensagens, sem duplicados nem rejeitadas, mesmo com um reinício do broker a meio.
 
