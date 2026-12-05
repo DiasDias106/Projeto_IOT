@@ -2,11 +2,7 @@
 # FOURTH SERVICE - Machine Learning
 # tools/k_choice.py: shows the choice of k on the stage 1 data (run by hand, without the database).
 # ==================================================================================================
-<<<<<<< HEAD
 """Choice of k on the stage 1 data, read from the dataset files (no database).
-=======
-"""Choice of k for the station profiles: other values of k on the stage 1 data (same features, scaling and seed as the service).
->>>>>>> master
 
 Fits the four clustering models as the service does at training (choose_k.py) and prints, for each
 k tested, the inertia, the silhouette, the bootstrap stability (adjusted Rand index), the share of

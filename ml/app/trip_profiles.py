@@ -7,14 +7,9 @@
 K-Means on mixed features: log duration, log(1 + distance) and speed (capped at 30 km/h), all
 standardised, plus four yes/no features (e-bike, member, round trip, weekend) multiplied by a
 weight. With weight 1 bike type and round trips shape the clusters while duration, distance and
-<<<<<<< HEAD
 speed still matter. The number of profiles k is chosen from the data (choose_k.py), and each
 profile is named from the features where it differs most from all the trips (names.py). Trips
 under 1 min, over 3 h or without a distance are not profiled.
-=======
-speed still matter; k = 6. Clusters are named with rules on
-their profile. Trips under 1 min, over 3 h or without a distance are not profiled.
->>>>>>> master
 """
 from __future__ import annotations
 

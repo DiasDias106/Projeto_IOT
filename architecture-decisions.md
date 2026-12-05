@@ -354,17 +354,16 @@ and patterns for the operators.
 
 **Decision.** A separate container (Flask over HTTPS) ([ml/README.md](ml/README.md)):
 
-<<<<<<< HEAD
-| Module | Notebook | Role |
-|---|---|---|
-| `data.py` | 01 | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
-| `station_profiles.py` | 02 | station features; K-Means for usage, operation and weekday rhythm |
-| `trip_profiles.py` | 03 | trip features; K-Means |
-| `choose_k.py` | ours | k of each model, chosen from the data (inertia, silhouette, bootstrap stability, size) |
-| `names.py` | ours | names of the profiles, from the features where they differ most |
-| `models.py` | 02, 03 | the models saved with joblib in a named volume |
-| `service.py` | 04 | training, assignment, drift check, writes to MySQL |
-| `anomalies.py` | ours | Isolation Forest on the station features |
+| Module | Role |
+|---|---|
+| `data.py` | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
+| `station_profiles.py` | station features; K-Means for usage, operation and weekday rhythm |
+| `trip_profiles.py` | trip features; K-Means |
+| `choose_k.py` | k of each model, chosen from the data (inertia, silhouette, bootstrap stability, size) |
+| `names.py` | names of the profiles, from the features where they differ most |
+| `models.py` | the models saved with joblib in a named volume |
+| `service.py` | training, assignment, drift check, writes to MySQL |
+| `anomalies.py` | Isolation Forest on the station features |
 
 - **Training, once** (`POST /train`), after stage 1 is loaded: the 7 days of stage 1 (log1p on
   skewed features, missing values replaced by the median, `StandardScaler`, K-Means with a fixed
@@ -376,24 +375,6 @@ and patterns for the operators.
   differs most from all the data (for example, the usage profile with the highest weekday-morning
   balance of arrivals over departures is "Morning destination"), so a name never depends on the
   number K-Means gives a cluster. The measures of every k are saved with the models and in `k_choice`.
-=======
-| Module | Role |
-|---|---|
-| `data.py` | trips table (distance, speed, energy, flags) and status intervals of a time window, from MySQL |
-| `station_profiles.py` | station features; K-Means for usage (k = 4), operation (k = 3) and weekday rhythm (k = 3) |
-| `trip_profiles.py` | trip features; K-Means (k = 6) |
-| `models.py` | the models saved with joblib in a named volume |
-| `service.py` | training, assignment, drift check, writes to MySQL |
-| `anomalies.py` | Isolation Forest on the station features |
-
-- **Training, once** (`POST /train`), after stage 1 is loaded: the 7 days of stage 1 (log1p on
-  skewed features, missing values replaced by the median,
-  `StandardScaler`, K-Means with a fixed seed). Clusters are named by rules on their profile (for
-  example, the usage cluster with the highest weekday-morning balance of arrivals over departures is
-  "Commuter destination"),
-  so a name never depends on the number K-Means gives a cluster. Silhouette and bootstrap stability
-  (adjusted Rand index over 100 resamples) are saved with the models.
->>>>>>> master
 - **Assignment, every 6 h of event time** (`POST /assign`, `PROFILE_UPDATE_HOURS`): the station
   features over the last 7 days of event time, the same length as the training data, go through the
   saved models with `predict`. The models are never refitted on new data, so a profile keeps its
@@ -410,11 +391,9 @@ and patterns for the operators.
   dashboard shows up to 20 usage profiles.
 
 **Alternatives.** Our first version re-ran K-Means every 6 h and chose k by silhouette; the profiles
-<<<<<<< HEAD
-could change meaning between trainings, which made their evolution hard to read. Loading the joblib
-files written by the notebooks would require running them before every deployment and ties the
-files to the notebook's scikit-learn version; the service trains the same models from the database
-instead, and the tests check that the results match the notebooks. Our second version fixed k by
+could change meaning between trainings, which made their evolution hard to read. Shipping model files
+trained elsewhere would require building them before every deployment and ties them to one
+scikit-learn version; the service trains its models from the database instead. Our second version fixed k by
 hand (usage 4, operation 3, rhythm 3, trips 6) after comparing a few values on stage 1: data with
 more or fewer profiles would never have been detected, so k is now chosen by a rule on the same
 measures.
@@ -433,24 +412,6 @@ the best silhouette of every model is under 0.5 (at most 0.336, trips at k = 2),
 For usage, the elbow at k = 5 has a profile of 4 stations, so k = 4. For operation, no k reaches a
 stability of 0.5 (0.39 to 0.48), so only the size counts: k = 4. For rhythm, only k = 2 is valid
 (k = 3 has a stability of 0.49).
-=======
-could change meaning between trainings, which made their evolution hard to read. Shipping model files
-trained elsewhere would require building them before every deployment and ties them to one
-scikit-learn version; the service trains its models from the database instead.
-
-**Evidence.** 11 unit tests (`ml/tests/`, on the dataset files) check the results on
-stage 1: 18,579 trips and 16,559 status intervals; usage profiles of 37, 17, 15 and 14
-stations (silhouette 0.204, stability 0.60), operation 42, 24 and 17 (0.219, 0.42), rhythm 47, 18
-and 18 (0.138, 0.49); 18,132 profiled trips in six profiles (silhouette 0.23). They also check that
-the saved models give the same labels after loading, and that a 7-day window ending in stage 2
-still has all four usage profiles with at least 5 stations each.
-
-Other values of k on stage 1 (`ml/tools/k_choice.py`, table in [ml/README.md](ml/README.md#choice-of-k)):
-for usage, k = 3 has the best silhouette (0.27) but puts 16 of the 17 Commuter destinations in the
-Busy residential cluster; k = 5 and 6 keep those two profiles and only split Leisure and Low-use
-into small groups of 4 to 8 stations, with a stability close to k = 4 (0.66 and 0.64 against 0.60).
-For operation, the stability stays between 0.39 and 0.44 for k = 2 to 5. We keep k = 4 for usage and k = 3 for operation.
->>>>>>> master
 
 With the earlier fixed k (usage 4, operation 3, rhythm 3, trips 6), on the platform (fresh
 database, stage 2 replayed at `--speed 1200`; to be measured again with the choice of k from the
