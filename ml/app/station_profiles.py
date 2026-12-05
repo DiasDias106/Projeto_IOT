@@ -12,9 +12,10 @@ Three clusterings of the stations, each answering its own question with its own 
           in each hour of the day (48 values)                        K-Means
 
 Skewed positive features are log-transformed (log1p) and the usage and operation features are
-standardised. K-Means cluster numbers are arbitrary, so every cluster is named with rules on its
-profile. The fitted scaler, model and names are saved, and new
-data is assigned to the same profiles with predict(), without clustering again.
+standardised. The number of profiles k of each model is chosen from the data (choose_k.py). K-Means
+cluster numbers are arbitrary, so every cluster is named from the features where it differs most
+from all the stations (names.py). The fitted scaler, model and names are saved, and new data is
+assigned to the same profiles with predict(), without clustering again.
 """
 from __future__ import annotations
 
@@ -138,7 +139,7 @@ def station_features(tables: Tables) -> tuple[pd.DataFrame, pd.DataFrame, pd.Dat
     return features, dep_share, arr_share
 
 
-# ---------------------------------------------------------------- naming rules
+# ---------------------------------------------------------------- names of the rhythm profiles
 
 def rhythm_description(dep_share: pd.DataFrame, arr_share: pd.DataFrame) -> pd.DataFrame:
     """Share of the weekday departures and arrivals of each station in the morning and evening peaks
@@ -150,17 +151,16 @@ def rhythm_description(dep_share: pd.DataFrame, arr_share: pd.DataFrame) -> pd.D
 
 # ---------------------------------------------------------------- fit and assign
 
-def bootstrap_stability(z: np.ndarray, k: int, n_boot: int = 100, seed: int = SEED) -> float:
-    """Mean adjusted Rand index between the reference clustering and models fitted on bootstrap
-    samples of the stations. 1 = always the same grouping."""
-    rng = np.random.default_rng(seed)
-    reference = KMeans(n_clusters=k, n_init=N_INIT, random_state=seed).fit_predict(z)
-    scores = []
-    for b in range(n_boot):
-        sample = rng.choice(len(z), size=len(z), replace=True)   # stations drawn with replacement
-        model = KMeans(n_clusters=k, n_init=10, random_state=b).fit(z[sample])
-        scores.append(adjusted_rand_score(reference, model.predict(z)))
-    return float(np.mean(scores))
+def _choose(z: np.ndarray, kind: str, stability_boots: int) -> choose_k.Choice:
+    """K-Means with k chosen from the data (choose_k.py)."""
+    return choose_k.choose(z, choose_k.kmeans(N_INIT), choose_k.kmeans(BOOT_N_INIT), stability_boots, name=kind)
+
+
+def _model_entry(choice: choose_k.Choice, names: dict[int, str], order: list[str]) -> dict:
+    """The fitted model, its names and its measures, as saved in the model file."""
+    s = choice.chosen
+    return {"model": choice.model, "names": names, "order": order, "silhouette": s.silhouette,
+            "stability": s.stability, "k_choice": choice.summary()}
 
 
 def matrix(features: pd.DataFrame, m: dict) -> np.ndarray:
