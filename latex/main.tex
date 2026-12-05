@@ -101,7 +101,7 @@ Barra de estado em todos os ecrãs & ver se a plataforma funciona e quantos alar
 Alarmes com três níveis de gravidade & tratar primeiro o mais urgente \\ \midrule
 Painel com os detalhes de cada estação & estado, procura e perfil num só sítio \\ \midrule
 Ecrã System Health & ver se os dados estão completos e que sensores falham \\ \midrule
-Descrição dos perfis e estações anómalas & perceber cada perfil sem ler os números \\
+Nomes dos perfis e estações anómalas & perceber cada perfil sem ler os números \\
 \midrule
 \multicolumn{2}{@{}l}{\textit{No resto da plataforma}} \\
 Permissões mínimas no MQTT e no MySQL & uma password roubada dá pouco acesso \\ \midrule
@@ -406,7 +406,7 @@ Short trips & 37 & 3,43 & 44\% & Hamilton Park \\ \midrule
 Casual users & 15 & 2,79 & 59\% & 14 St Ferry \\ \midrule
 Net sender & 14 & 1,26 & 72\% & Hilltop \\
 \bottomrule
-\multicolumn{5}{@{}p{0.95\columnwidth}@{}}{\scriptsize Mov.: partidas e chegadas por dock por dia. Elétr.: viagens em bicicleta elétrica. Medianas por estação. No dashboard, estes perfis têm os números 3, 2, 1 e 0.}
+\multicolumn{5}{@{}p{0.95\columnwidth}@{}}{\scriptsize Mov.: partidas e chegadas por dock por dia. Elétr.: viagens em bicicleta elétrica. Medianas por estação.}
 \end{tabular}
 \end{table}
 
@@ -432,7 +432,8 @@ escolha de $k$ (na etapa~1 e em dados sintéticos) e os perfis.
 
 \textbf{Escolha de $k$\extra.} Em cada treino, o ML testa $k$ de 2 a 10 (\code{k\_choice}). Um $k$ é válido se o perfil mais pequeno tiver pelo menos 5\% das estações
 e o índice de Rand ajustado for pelo menos 0,5. Entre os válidos, escolhe a melhor silhueta se ela
-chegar a 0,5; senão, o cotovelo da inércia. Na etapa~1, o cotovelo decide nos quatro modelos.
+chegar a 0,5; senão, o cotovelo da inércia. Se nenhum $k$ chegar a 0,5 de índice de Rand, como na
+operação (no máximo 0,48), conta só o tamanho. Na etapa~1, o cotovelo decide nos quatro modelos.
 
 \textbf{Acrescentámos:}
 \begin{itemize}
@@ -461,7 +462,7 @@ em qualquer dia útil da etapa~1 (35,5\%, contra 28\% a 33\%).
 \midrule
 Todas & (nada) & barra de estado: broker, base de dados, resumo live, event time e alarmes de cada nível; botão de ajuda \\ \midrule
 Live Operations & bicicletas em uso, ocupação, viagens, energia e duração ao longo do tempo; estações com procura elevada, vazias, cheias ou pouco usadas & alarmes com três níveis e o tempo no estado; estações fora de serviço; Mapa Live; um quadrado por estação, ordenável; painel da estação \\ \midrule
-Station Profiles & perfil de cada estação e evolução dos perfis & descrição de cada perfil, gerada a partir das variáveis; estações anómalas; silhueta em cada atualização \\ \midrule
+Station Profiles & perfil de cada estação e evolução dos perfis & nome de cada perfil, dado pelo ML; perfis de operação e de ritmo; estações anómalas; silhueta em cada atualização \\ \midrule
 Historical Analytics & viagens, energia, duração, período do dia, receita e utilização das estações, no período escolhido & filtro de qualidade; hora do dia e dia da semana; atalhos de período; modo Live; distribuição das durações; CSV \\ \midrule
 System Health & (ecrã novo) & estado dos serviços; dados por etapa; flags de qualidade; mensagens rejeitadas; estações com problemas ou sem comunicar \\
 \bottomrule
@@ -476,7 +477,7 @@ quão urgente é e se pode confiar nos números.
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.74\textwidth]{figs/dashboard-historical.png}
-\caption{Ecrã Historical Analytics: as duas etapas, por dia.}
+\caption{Ecrã Historical Analytics: etapa~2, por dia.}
 \label{fig:dash}
 \end{figure*}
 
@@ -508,10 +509,11 @@ Mostra um mapa com a cor do perfil de cada
 estação, a tabela dos perfis, o número de estações por perfil em cada atualização e as estações que
 mudaram de perfil. Acrescentámos:
 \begin{itemize}
-\item \textbf{Descrição de cada perfil\extra:} o Node-RED escolhe as variáveis em que o perfil
-mais se afasta da média da rede e escreve-as em texto (por exemplo, \emph{high demand} ou
-\emph{often empty}). O operador
-percebe o perfil sem ler a tabela.
+\item \textbf{Nome de cada perfil\extra:} o nome que o ML dá a cada perfil, a partir da variável
+em que mais se afasta da média (por exemplo, \emph{Morning destination} ou \emph{Often empty}). O
+operador percebe o perfil sem ler a tabela.
+\item \textbf{Perfis de operação e de ritmo\extra:} numa tabela própria, com as variáveis médias de
+cada perfil. O mapa e o painel da estação mostram os três perfis de cada estação.
 \item \textbf{Estações anómalas\extra:} as que não se parecem com nenhuma outra
 (Secção~\ref{sec:ml}). São as primeiras a analisar.
 \item \textbf{Silhueta em cada atualização\extra:} de $-1$ a 1, mostra se os perfis continuam bem
@@ -619,7 +621,7 @@ Num clone limpo (Windows~11, Docker Desktop), o \code{setup.sh} e o \code{run.sh
 e arrancaram a plataforma em cerca de 3~min. Usámos testes
 unitários (pytest) e um script de segurança\extra: 57 testes do processador (cálculos, validação e
 flags), incluindo um com as 73\,580 mensagens do dataset; 22 testes do ML (Secção~\ref{sec:ml}); e 10 verificações de segurança (Secção~\ref{sec:sec}).
-Com a etapa~1 carregada, a etapa~2, independentemente da velocidade escolhida, guardou todas as
-mensagens, sem duplicados nem rejeitadas, mesmo com um reinício do broker a meio.
+Com a etapa~1 carregada, a etapa~2 guardou as 19\,856 mensagens, sem duplicados nem rejeitadas, a
+\code{-{}-speed 1200} (mesmo com um reinício do broker a meio) e a \code{-{}-speed 0}.
 
 \end{document}
