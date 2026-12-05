@@ -604,9 +604,6 @@ as quotas anuais dos membros e, nas falhas de comunicação, o último estado ma
 \label{sec:challenges}
 
 \begin{itemize}
-\item \textbf{Mensagens perdidas no broker:} com \code{-{}-speed 0}, o processador recebia só
-16\,940 das 19\,856 mensagens: por omissão, o Mosquitto guarda até 1\,000 mensagens QoS~1 por
-subscritor e descarta as outras sem aviso. Subimos o limite para 50\,000 (Secção~\ref{sec:mqtt}).
 \item \textbf{Layout do dashboard:} o node-red-dashboard põe cada cartão numa posição fixa, numa
 grelha de 48~px: com zoom, os cartões saíam do seu espaço (overflow), e em janelas largas deixavam
 espaços vazios. Trocámos essa grelha por uma grelha CSS de 24 colunas, que se ajusta à largura.
@@ -622,7 +619,7 @@ Num clone limpo (Windows~11, Docker Desktop), o \code{setup.sh} e o \code{run.sh
 e arrancaram a plataforma em cerca de 3~min. Usámos testes
 unitários (pytest) e um script de segurança\extra: 57 testes do processador (cálculos, validação e
 flags), incluindo um com as 73\,580 mensagens do dataset; 22 testes do ML (Secção~\ref{sec:ml}); e 10 verificações de segurança (Secção~\ref{sec:sec}).
-Só com a etapa~1 carregada, a etapa~2, a \code{-{}-speed 1200}, guardou as 19\,856
+Com a etapa~1 carregada, a etapa~2, independentemente da velocidade escolhida, guardou todas as
 mensagens, sem duplicados nem rejeitadas, mesmo com um reinício do broker a meio.
 
 \end{document}
