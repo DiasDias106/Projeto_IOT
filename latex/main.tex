@@ -201,7 +201,7 @@ estações, que estão fora da cloud (Fig.~\ref{fig:arch}). Liga-se ao broker pe
 prova que o broker é acessível a partir do host), com TLS, o seu utilizador e a CA do grupo. Publica cada linha do \code{stage2\_online.jsonl}, sem
 alterações, no tópico do seu tipo, com QoS~1. O \code{ts} fica no payload, porque toda a plataforma
 usa o event time; o Cliente~1 só o usa para espaçar as mensagens: o intervalo original a dividir
-pela velocidade do replay (\code{-{}-speed}, 600 por omissão; 0 envia sem esperas). Se a ligação cair, o
+pela velocidade do replay (\code{-{}-speed}, 600 por omissão). Se a ligação cair, o
 paho-mqtt volta a ligar-se, com esperas de 1 a 30~s, e, com sessão persistente, envia depois o que
 ficou em fila. No fim, espera pelos PUBACK. Se for parado, mostra o último \code{seq}, e a opção
 \code{-{}-from-seq}\extra{} continua a partir daí.
@@ -232,8 +232,7 @@ estado da estação em \code{internal/status/<id>}.
 
 \subsubsection{Capacidade do broker}
 A fila do Mosquitto (\code{max\_queued\_messages 50000} por cliente) é maior do que a etapa~2
-inteira (19\,856 mensagens). Assim, nenhuma velocidade de replay, incluindo \code{-{}-speed 0}, perde
-mensagens, mesmo com o processador parado durante toda a etapa.  As sessões e as filas ficam em disco e sobrevivem a um reinício do broker.
+inteira (19\,856 mensagens). Assim, nenhuma velocidade de replay perde mensagens, mesmo com o processador parado durante toda a etapa.  As sessões e as filas ficam em disco e sobrevivem a um reinício do broker.
 
 \subsection{Segurança}
 \label{sec:sec}
