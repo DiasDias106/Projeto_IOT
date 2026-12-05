@@ -466,7 +466,7 @@ restart of any service recovers without intervention.
   `python scripts/infra_tests.py listen --expect 19856` counts what Client 1 delivers.
 - `processor/tests/`: 57 unit tests (calculations, validation, flags), including one that runs all
   73,580 dataset messages through validation.
-- `ml/tests/`: 11 tests of the ML service on the dataset files (decision 15).
+- `ml/tests/`: 22 tests of the ML service on the dataset files and on synthetic data (decision 15).
 
 **Evidence.** From a fresh clone on Windows 11 with Docker Desktop, `setup.sh` and `run.sh` bring the
 platform up in about 1 min 40 s (image builds included), with stage 1 loaded and the dashboard
