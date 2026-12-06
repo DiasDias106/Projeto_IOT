@@ -227,7 +227,8 @@ mensagem fica na fila da sua sessão persistente.
 \item A thread de receção do processador põe o payload, sem o ler, na fila de entrada.
 \item Uma thread de validação verifica o tamanho, o JSON, o tipo, os campos, a coerência entre tópico
 e payload e a estação, calcula a distância, a energia e o custo e atribui a flag. O que não cabe numa
-tabela é rejeitado.
+tabela é rejeitado (não é descartado: vai para \code{rejected\_messages}, com o payload original e
+o motivo).
 \item A thread de escrita grava as linhas em lotes, um lote por transação, e só depois publica o novo
 estado da estação em \code{internal/status/<id>}.
 \end{enumerate}
