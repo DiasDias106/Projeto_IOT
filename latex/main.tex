@@ -50,21 +50,23 @@ fc67976@alunos.ciencias.ulisboa.pt}}
 \thispagestyle{plain}
 
 \begin{abstract}
-Este relatório descreve a plataforma do grupo~15, que implementa todos os requisitos do enunciado
-nas duas etapas, e dá mais atenção ao que acrescentámos: no dashboard, uma barra de estado, alarmes
-com três níveis de gravidade, um painel por estação e um ecrã sobre o estado do sistema e a qualidade
-dos dados; no resto da plataforma, permissões mínimas, entrega sem perdas nem duplicados e deteção
-de estações anómalas. Nos testes, as 19\,856 mensagens da etapa~2 foram guardadas uma só vez.
+Este relatório descreve uma plataforma IoT para a monitorização e análise de uma rede de bicicletas
+partilhadas. As estações enviam os dados por MQTT sobre TLS; um processador valida-os e guarda-os em
+MySQL sem perdas nem duplicados; um serviço de ML agrupa as estações em perfis com K-Means e deteta
+estações anómalas; e um dashboard em Node-RED apresenta os resultados aos operadores. Além do pedido,
+a plataforma inclui um ecrã sobre o estado do sistema e a qualidade dos dados, alarmes com três
+níveis de gravidade e permissões mínimas em todos os serviços. Nos testes, as 19\,856 mensagens da
+etapa~2 foram guardadas exatamente uma vez, mesmo com um reinício do broker a meio.
 \end{abstract}
 
 \section{Introdução}
 
-Implementámos todos os componentes e funcionalidades pedidos no enunciado, e todos funcionam. A
+Implementámos todos os componentes e funcionalidades pedidos na descrição do projeto, e todos funcionam. A
 Tabela~\ref{tab:req} indica a secção que descreve cada um.
 
-Descrevemos a parte pedida de forma breve e damos mais atenção ao que acrescentámos. A
+Descrevemos de forma breve as partes pedidas e com mais detalhe os acréscimos. A
 Tabela~\ref{tab:new} resume os acréscimos e para que servem. Os mais importantes estão no dashboard
-(Secção~\ref{sec:dash}). \phantomsection\label{extra}No texto, \textbf{a marca~$^{\star}$ indica o que fizemos além do enunciado}.
+(Secção~\ref{sec:dash}). \phantomsection\label{extra}No texto, \textbf{a marca~$^{\star}$ indica o que fizemos além do pedido}.
 
 \begin{table}[!b]
 \caption{Componentes implementados e versões}
@@ -104,9 +106,9 @@ Ecrã System Health & ver se os dados estão completos e que sensores falham \\ 
 Nomes dos perfis e estações anómalas & perceber cada perfil sem ler os números \\
 \midrule
 \multicolumn{2}{@{}l}{\textit{No resto da plataforma}} \\
-Permissões mínimas no MQTT e no MySQL & uma password roubada dá pouco acesso \\ \midrule
+Permissões mínimas no MQTT e no MySQL & limitar o que uma password roubada permite \\ \midrule
 Entrega sem perdas nem duplicados & as 19\,856 mensagens da etapa~2 guardadas uma só vez \\ \midrule
-Dados suspeitos marcados, nunca apagados & tudo se pode verificar \\ \midrule
+Dados suspeitos marcados, nunca apagados & permitir verificar e auditar os dados \\ \midrule
 Perfis das viagens e deteção de drift & mais informação sobre a procura \\ \midrule
 Instalação com dois comandos & em Linux, macOS ou Windows \\
 \bottomrule
@@ -117,10 +119,10 @@ Instalação com dois comandos & em Linux, macOS ou Windows \\
 
 \subsection{Arquitetura}
 
-A Fig.~\ref{fig:arch} mostra a arquitetura. A cloud é um único
+A Fig.~\ref{fig:arch} mostra a arquitetura. A cloud é definida num único
 \code{docker-compose.yml} com cinco serviços numa rede privada. Só duas portas ficam abertas no
 host: 8883 (MQTT com TLS, para o Cliente~1) e 1880 (HTTPS, para os operadores). O MySQL e o ML só
-se podem usar dentro da rede. Cada serviço só arranca quando os serviços de que depende estão
+são acessíveis dentro da rede. Cada serviço só arranca quando os serviços de que depende estão
 prontos\extra. Os dados persistem em volumes Docker.
 
 \begin{figure}[t]
@@ -162,7 +164,7 @@ o fecho das viagens abertas, o tempo vazio ou cheio, os alarmes, os valores live
 perfis. Assim, o resultado não depende da velocidade do replay: os três dias da etapa~2 dão o mesmo
 resultado em tempo real ou a \code{-{}-speed 1200}, em 216~s.
 
-Todos os valores ajustáveis estão no \code{.env} e podem ser alterados sem mexer no código: portas,
+Todos os valores ajustáveis estão no \code{.env}, fora do código: portas,
 utilizadores e passwords, intervalo de atualização do ML (6~h), intervalo do resumo live (2~s),
 tamanho e tempo dos lotes de escrita, número de threads de validação, limites das flags, tarifa,
 energia e velocidade do replay.
@@ -172,7 +174,7 @@ energia e velocidade do replay.
 
 O broker é o Mosquitto 2.0.20, com a nossa configuração. Tem uma só porta, a 8883, aberta no host
 para o Cliente~1, e só aceita TLS 1.2 ou mais recente. A 8883 é a porta registada na IANA para o MQTT sobre TLS
-(a 1883 é a do MQTT sem cifra; \code{MQTT\_PORT=1883} no \code{.env} volta a ela). Não há acesso anónimo, e cada cliente só tem as permissões de que
+(a 1883 é a do MQTT sem cifra; \code{MQTT\_PORT=1883} no \code{.env} repõe-na). Não há acesso anónimo, e cada cliente só tem as permissões de que
 precisa (Secção~\ref{sec:sec}). A Tabela~\ref{tab:topics} lista os tópicos: os internos levam ao
 dashboard o estado de cada estação e um resumo da rede.
 
@@ -225,7 +227,7 @@ mensagem fica na fila da sua sessão persistente.
 \item A thread de receção do processador põe o payload, sem o ler, na fila de entrada.
 \item Uma thread de validação verifica o tamanho, o JSON, o tipo, os campos, a coerência entre tópico
 e payload e a estação, calcula a distância, a energia e o custo e atribui a flag. O que não cabe numa
-tabela segue como mensagem rejeitada.
+tabela é rejeitado.
 \item A thread de escrita grava as linhas em lotes, um lote por transação, e só depois publica o novo
 estado da estação em \code{internal/status/<id>}.
 \end{enumerate}
@@ -252,7 +254,7 @@ dá a cada um só o que precisa: o \code{client1} só publica nos tópicos das e
 \code{internal/\#}.
 \item \textbf{MySQL:} ligações só com TLS, e um utilizador por serviço: o processador escreve os
 dados, o ML só escreve os perfis e o Node-RED só lê.
-\item \textbf{Passwords:} geradas ao acaso no \code{.env}, que nunca vai para o git.
+\item \textbf{Passwords:} geradas aleatoriamente pelo \code{setup.sh} e guardadas no \code{.env}, excluído do git.
 \end{itemize}
 
 \subsection{Processador}
@@ -297,7 +299,7 @@ ${5 \times 0{,}20 + 50 \times 0{,}25 = 13{,}50}$~US\$.
 
 Usamos o MySQL 8.4, porque os dados são relacionais e o dashboard precisa de
 juntar tabelas e de somar por tempo, por estação e por tipo de utilizador. O PostgreSQL seria
-equivalente (o MySQL é a referência da cadeira); uma base de séries temporais não serve as viagens
+equivalente (o MySQL é o motor usado na unidade curricular); uma base de séries temporais não serve as viagens
 nem as junções, e o MongoDB não tem chaves estrangeiras. A Tabela~\ref{tab:db} mostra as tabelas e a chave das principais. Os estados e os perfis
 têm chave estrangeira para as estações. As viagens não a têm, porque algumas começam ou acabam fora
 das 83 estações: guardamo-las e marcamo-las. Há índices para as consultas do dashboard (por estação
@@ -335,12 +337,12 @@ Os logs dos contentores (\code{docker compose logs}) registam as ligações, os 
 linha por mensagem rejeitada, com o motivo e o \code{seq}, nunca o payload.
 
 \textbf{Dados imperfeitos.} Nunca apagamos dados\extra. Cada linha tem uma flag de qualidade, e o
-dashboard usa só as linhas \code{OK} por omissão. As viagens sem fim, fora da área, e muito curtas ou longas
-são flags das viagens
+dashboard usa só as linhas \code{OK} por omissão. As viagens sem estação de fim, fora da área, muito curtas ou muito longas
+recebem uma flag
 (Tabela~\ref{tab:flags}); vale a primeira regra que se verifica. O limite de 60~s é a regra da
 Citi Bike para arranques falsos, e o de 3~h é o dobro do percentil 99 da etapa~1 (5\,385~s).
-No total, 97,5\% das 25\,148 viagens terminadas são \code{OK}. As falhas entre atualizações e o rebalanceamento
-estão na lista abaixo, com os problemas que encontrámos além destes.
+No total, 97,5\% das 25\,148 viagens terminadas são \code{OK}. A lista abaixo trata as falhas entre atualizações, o
+rebalanceamento e outros problemas que encontrámos.
 
 \begin{table}[t]
 \caption{Flags de qualidade das viagens}
@@ -383,7 +385,7 @@ campo em falta, estação desconhecida, tópico diferente do payload) vão para
 \label{sec:ml}
 
 O serviço de ML é uma API HTTPS feita em Flask, uma framework web leve de Python em que cada
-endpoint é uma função. Usa o scikit-learn e guarda os modelos num volume Docker (joblib).
+endpoint é uma função. Usa o scikit-learn e guarda os modelos (joblib) num volume.
 
 \textbf{Perfis das estações.} Para cada estação calculamos três grupos de variáveis, cada um com o
 seu K-Means: utilização ($k=4$), operação ($k=4$) e ritmo ao longo do dia ($k=2$). Usamos o
@@ -594,7 +596,7 @@ comuns; o \code{architecture-decisions.md}, as decisões e os testes.
 
 \begin{itemize}
 \item \textbf{Acesso ao dashboard:} só o editor do Node-RED pede password. O dashboard dos
-operadores (\code{/ui}) pode ser visto, sem alterar nada, por quem chegar à porta 1880.
+operadores (\code{/ui}) pode ser visto, sem alterar nada, por qualquer cliente com acesso à porta 1880.
 \item \textbf{Estimativas:} a energia usa a linha reta (0~km nas viagens circulares), o custo ignora
 as quotas anuais dos membros e, nas falhas de comunicação, o último estado mantém-se.
 \item \textbf{ML:} os perfis são tendências, e não grupos bem separados (silhueta entre 0,19 e
