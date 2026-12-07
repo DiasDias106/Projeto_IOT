@@ -203,27 +203,37 @@ def plot_map(ax, kind: str, r: dict, stations: pd.DataFrame) -> None:
 
 
 def plot_evolution(path: Path, history: pd.DataFrame, models: dict, at: datetime) -> None:
-    """Silhouette and stations per usage profile in every assignment (station_clusters)."""
+    """Silhouette and stations per usage profile in every assignment (station_clusters).
+
+    One evenly spaced tick per assignment, labelled with its event time: a time axis would spread a
+    few days of assignments over the range of any outlying date."""
     m = models["usage"]
-    fig, (top, bottom) = plt.subplots(2, 1, figsize=(11, 7), sharex=True)
-    sil = history.groupby("trained_at")["silhouette"].max()
-    top.plot(sil.index, sil.to_numpy(dtype=float), marker="o", label="usage silhouette of each assignment")
+    times = sorted(pd.to_datetime(history["trained_at"]).unique())
+    x = np.arange(len(times))
+    where = {t: i for i, t in enumerate(times)}
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(max(8, 0.6 * len(times) + 4), 7), sharex=True)
+    sil = history.groupby("trained_at")["silhouette"].max().astype(float).reindex(times)
+    top.plot(x, sil.to_numpy(), marker="o", label="usage silhouette of each assignment")
     if m.get("silhouette") is not None:
         top.axhline(m["silhouette"], color="grey", linestyle="--", label=f"at training ({m['silhouette']:.3f})")
-    top.axvline(at, color="red", linestyle=":", label="this report")
+    marker = where.get(pd.Timestamp(at))
+    if marker is not None:
+        top.axvline(marker, color="red", linestyle=":", label="this report")
     top.set(ylabel="silhouette", title="Usage profiles in every assignment (event time)")
     top.legend(fontsize=8)
     top.grid(alpha=0.3)
-    counts = history.pivot_table(index="trained_at", columns="profile", values="n", aggfunc="sum", fill_value=0)
+    counts = history.pivot_table(index="trained_at", columns="profile", values="n", aggfunc="sum",
+                                 fill_value=0).reindex(times, fill_value=0)
     for name in sorted(counts.columns, key=lambda n: m["order"].index(n) if n in m["order"] else len(m["order"])):
         i = m["order"].index(name) if name in m["order"] else None
-        bottom.plot(counts.index, counts[name], marker="o", color="grey" if i is None else colour(i),
+        bottom.plot(x, counts[name].to_numpy(), marker="o", color="grey" if i is None else colour(i),
                     label=name if i is None else f"{i} {name}")
-    bottom.axvline(at, color="red", linestyle=":")
+    if marker is not None:
+        bottom.axvline(marker, color="red", linestyle=":")
     bottom.set(ylabel="stations", xlabel="assignment (end of its 7-day window, event time)")
+    bottom.set_xticks(x, [f"{pd.Timestamp(t):%Y-%m-%d %H:%M}" for t in times], rotation=45, ha="right", fontsize=8)
     bottom.legend(fontsize=8, ncol=2)
     bottom.grid(alpha=0.3)
-    fig.autofmt_xdate()
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)
