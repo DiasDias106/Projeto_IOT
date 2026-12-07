@@ -93,6 +93,7 @@ with the range of daily shares seen in stage 1 for the same day type (weekday or
 | `app/anomalies.py` | Isolation Forest |
 | `app/main.py` | Flask API over HTTPS |
 | `tools/k_choice.py` | the choice of k on stage 1, without the database (not part of the service, see below) |
+| `tools/profile_report.py` | graphs of the profiles of one assignment, from the database (not part of the service, see [Graphs](#graphs-of-the-profiles)) |
 
 ## API
 
@@ -178,6 +179,31 @@ on a Ryzen 7 5800H, outside Docker):
 docker compose up -d ml
 docker compose exec ml python -c "import json,os,ssl,urllib.request as u; r = u.Request('https://ml:' + os.environ['ML_PORT'] + '/train', method='POST'); print(json.dumps(json.load(u.urlopen(r, context=ssl.create_default_context(cafile='/certs/ca.crt'), timeout=300))['models'], indent=1))"
 ```
+
+## Graphs of the profiles
+
+`tools/profile_report.py` reads one assignment from MySQL (the newest by default, or `--at`),
+assigns its 7-day window again with the saved models, and writes to `ml/reports/<label>/`:
+
+| File | Content |
+|---|---|
+| `stations_pca.png` | stations of each model on the first two principal components, coloured by profile, with the K-Means centres |
+| `silhouette.png` | silhouette of every station and of a sample of 4,000 trips, sorted, one band per profile |
+| `map.png` | stations on the map, coloured by profile |
+| `trips_pca.png` | the trip sample on the first two principal components |
+| `evolution.png` | usage silhouette and stations per usage profile in every assignment so far |
+| `summary.json` | k, silhouette (now and at training) and size and silhouette of each profile |
+| `comparison.png` | with `--compare`: silhouette per model and per profile in both runs |
+
+With the platform running, once after stage 1 and once after stage 2:
+
+```bash
+bash ml/tools/profile_report.sh --label before
+bash ml/tools/profile_report.sh --label after --compare before
+```
+
+The script runs in the `ml` image, with matplotlib installed for the run, and prints the measures and
+the differences. `ml/reports/` is ignored by git.
 
 ## Tests
 
