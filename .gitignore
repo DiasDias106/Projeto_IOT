@@ -28,6 +28,8 @@ postgres_data/
 /data/
 volumes/
 ml/reports/
+mosquitto/reports/
+processor/reports/
 
 # Node-RED (manter flows.json, ignorar runtime)
 nodered/data/node_modules/
