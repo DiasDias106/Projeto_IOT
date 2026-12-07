@@ -1,0 +1,379 @@
+<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"><title>Diagramas - Grupo 15</title>
+<style>
+body{font-family:Segoe UI,Arial,sans-serif;margin:0;color:#191919;background:#f6f6f6}
+nav{position:sticky;top:0;background:#191919;padding:10px 24px;z-index:9}
+nav a{color:#fff;margin-right:22px;text-decoration:none;font-weight:600}
+main{max-width:1500px;margin:auto;padding:12px 24px 60px}
+h2{border-bottom:2px solid #257de0;padding-top:20px}
+section{background:#fff;border-radius:8px;padding:12px 20px 20px;margin:18px 0;box-shadow:0 1px 3px #0002}
+h3{margin:6px 0 12px;font-size:17px}
+img{max-width:100%;display:block;margin:auto}
+pre.mermaid{text-align:center;background:#fff}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script></head>
+<body><nav><a href="#visão-geral">Visão geral</a><a href="#mosquitto-mqtt">Mosquitto (MQTT)</a><a href="#base-de-dados-mysql">Base de dados (MySQL)</a><a href="#processor">Processor</a><a href="#ml">ML</a><a href="#node-red-dashboard">Node-RED (dashboard)</a></nav><main>
+<h1>Diagramas e gráficos do projeto (grupo 15)</h1>
+<p>Os diagramas desenham-se ao abrir esta página (precisa de internet). Os gráficos e a arquitetura são PNG nesta pasta e abrem sem internet.</p>
+<h2 id="visão-geral">Visão geral</h2><section><h3>01 · Arquitetura (figura 1 do relatório)</h3><img src="01-arquitetura.png"></section><section><h3>02 · Fluxo de dados no tempo (design-plan.md)</h3><pre class="mermaid">flowchart LR
+    subgraph S1[&quot;1 · Sources&quot;]
+        direction TB
+        OFF[(&quot;stations.json&lt;br/&gt;stage1_offline.jsonl&quot;)]
+        PUB[&quot;client1 · publisher.py&lt;br/&gt;replays stage2_online.jsonl&lt;br/&gt;wait = Δts / speed&quot;]
+    end
+
+    subgraph S2[&quot;2 · Transport&quot;]
+        BRK{{&quot;Mosquitto · TLS&lt;br/&gt;idc/fc15/status/+&lt;br/&gt;idc/fc15/trips/started&lt;br/&gt;idc/fc15/trips/ended&quot;}}
+    end
+
+    subgraph S3[&quot;3 · Processor · one Python process&quot;]
+        direction LR
+        T0[&quot;Main / Bootstrap&lt;br/&gt;once, if DB is empty&quot;]
+        T1[&quot;T1 Listener&lt;br/&gt;receive only&quot;]
+        Q1[[&quot;raw queue&quot;]]
+        T2[&quot;T2 Worker&lt;br/&gt;validate · quality_flag&lt;br/&gt;distance · kWh · cost&quot;]
+        Q2[[&quot;clean queue&quot;]]
+        T3[&quot;T3 Writer&lt;br/&gt;batched · idempotent&quot;]
+        T4[&quot;T4 Scheduler&lt;br/&gt;2 s summary&lt;br/&gt;6 h event-time profile update&quot;]
+        T0 --&gt; Q1
+        T1 --&gt; Q1
+        Q1 --&gt; T2
+        T2 --&gt; Q2
+        Q2 --&gt; T3
+        T3 -. &quot;live counters&quot; .-&gt; T4
+    end
+
+    subgraph S4[&quot;4 · Storage and ML&quot;]
+        direction TB
+        DB[(&quot;MySQL&lt;br/&gt;stations · station_status&lt;br/&gt;trips · station_clusters · trip_profiles&quot;)]
+        ML[&quot;ml · Flask&lt;br/&gt;StandardScaler + K-Means&quot;]
+    end
+
+    subgraph S5[&quot;5 · Access&quot;]
+        direction TB
+        LIVE{{&quot;Mosquitto · TLS&lt;br/&gt;idc/fc15/internal/live_summary&lt;br/&gt;idc/fc15/internal/status/+&quot;}}
+        NR[&quot;Node-RED dashboard&lt;br/&gt;history pages · live page · cluster map&quot;]
+        OP([&quot;Operator · Client 2&lt;br/&gt;browser&quot;])
+    end
+
+    OFF -- &quot;file read, stage 1&quot; --&gt; T0
+    PUB -- &quot;MQTT/TLS, QoS 1, stage 2&quot; --&gt; BRK
+    BRK -- &quot;MQTT/TLS&quot; --&gt; T1
+    T3 -- &quot;SQL/TLS insert&quot; --&gt; DB
+    T4 -- &quot;HTTPS POST /assign&quot; --&gt; ML
+    ML -- &quot;read features, write clusters&quot; --&gt; DB
+    T3 -- &quot;station update after commit&quot; --&gt; LIVE
+    T4 -- &quot;live_summary&quot; --&gt; LIVE
+    LIVE -- &quot;MQTT/TLS&quot; --&gt; NR
+    DB -- &quot;SQL/TLS, history and clusters&quot; --&gt; NR
+    NR -- &quot;HTTPS&quot; --&gt; OP
+</pre></section><h2 id="mosquitto-mqtt">Mosquitto (MQTT)</h2><section><h3>03 · Como funciona: arranque, TLS, autenticação, ACL</h3><pre class="mermaid">flowchart LR
+    subgraph boot[&quot;1. Container start (entrypoint.sh)&quot;]
+        direction TB
+        ENV[&quot;.env values&lt;br/&gt;(passed by docker-compose.yml)&quot;] --&gt; RENDER[&quot;render(): fill the ${...} names&lt;br/&gt;in mosquitto.conf and acl&quot;]
+        ENV --&gt; PASSWD[&quot;mosquitto_passwd:&lt;br/&gt;3 users, passwords hashed&quot;]
+        RENDER --&gt; RUN[&quot;exec mosquitto&quot;]
+        PASSWD --&gt; RUN
+    end
+
+    subgraph broker[&quot;2. Every connection and message&quot;]
+        direction TB
+        TLS[&quot;TLS 1.2 on MQTT_PORT&lt;br/&gt;certificate signed by the group CA&quot;] --&gt; AUTH{&quot;user and password?&lt;br/&gt;(no anonymous access)&quot;}
+        AUTH -- &quot;wrong&quot; --&gt; REFUSED[&quot;connection refused&quot;]
+        AUTH -- &quot;ok&quot; --&gt; ACL{&quot;ACL: may this user&lt;br/&gt;publish / read this topic?&quot;}
+        ACL -- &quot;no&quot; --&gt; DROPPED[&quot;message not delivered&quot;]
+        ACL -- &quot;yes&quot; --&gt; DELIVER[&quot;deliver, or keep it for an offline&lt;br/&gt;QoS 1 subscriber (up to 50 000)&quot;]
+    end
+
+    RUN --&gt; TLS
+    C1[&quot;Client 1&lt;br/&gt;(host)&quot;] -- &quot;status/&amp;lt;id&amp;gt;, trips/started, trips/ended&quot; --&gt; TLS
+    PROC[&quot;Processor&quot;] -- &quot;internal/status/&amp;lt;id&amp;gt;, internal/live_summary&quot; --&gt; TLS
+    DELIVER -- &quot;status/+, trips/*&quot; --&gt; PROC
+    DELIVER -- &quot;internal/#&quot; --&gt; NR[&quot;Node-RED&quot;]
+    DELIVER &lt;--&gt; VOL[(&quot;mosquitto_data volume&lt;br/&gt;sessions and queues, saved every 60 s&quot;)]
+</pre></section><section><h3>04 · Tópicos: quem publica, quem subscreve, QoS e retain</h3><pre class="mermaid">flowchart LR
+    C1[&quot;Client 1&lt;br/&gt;(stage 2 replay)&quot;]
+    PROC[&quot;Processor&quot;]
+    NR[&quot;Node-RED&lt;br/&gt;(dashboard)&quot;]
+
+    subgraph B[&quot;Mosquitto (idc/fc15/...)&quot;]
+        direction TB
+        T1[&quot;status/&amp;lt;station_id&amp;gt;&quot;]
+        T2[&quot;trips/started&quot;]
+        T3[&quot;trips/ended&quot;]
+        T4[&quot;internal/status/&amp;lt;station_id&amp;gt;&quot;]
+        T5[&quot;internal/live_summary&quot;]
+    end
+
+    C1 -- &quot;QoS 1&quot; --&gt; T1
+    C1 -- &quot;QoS 1&quot; --&gt; T2
+    C1 -- &quot;QoS 1&quot; --&gt; T3
+    T1 -- &quot;QoS 1, persistent session&quot; --&gt; PROC
+    T2 -- &quot;QoS 1, persistent session&quot; --&gt; PROC
+    T3 -- &quot;QoS 1, persistent session&quot; --&gt; PROC
+    PROC -- &quot;QoS 1, retained&lt;br/&gt;after each commit&quot; --&gt; T4
+    PROC -- &quot;QoS 0, every 2 s&quot; --&gt; T5
+    T4 -- &quot;QoS 1&quot; --&gt; NR
+    T5 -- &quot;QoS 1 (delivered at 0)&quot; --&gt; NR
+</pre></section><section><h3>05 · Teste de restart do broker: publicadas, confirmadas e guardadas (19 856 de 19 856)</h3><img src="05-mosquitto-teste-restart-acumulado.png"></section><section><h3>06 · Teste de restart: mensagens por segundo (pico quando o broker volta)</h3><img src="06-mosquitto-teste-restart-por-segundo.png"></section><h2 id="base-de-dados-mysql">Base de dados (MySQL)</h2><section><h3>07 · Como funciona: init, utilizadores e permissões</h3><pre class="mermaid">flowchart LR
+    subgraph init[&quot;First start only (empty db_data volume)&quot;]
+        direction TB
+        SCHEMA[&quot;init/01_schema.sql&lt;br/&gt;tables and the v_data_quality view&quot;] --&gt; USERS[&quot;init/02_users.sh&lt;br/&gt;one user per service, REQUIRE SSL&quot;]
+    end
+
+    subgraph mysql[&quot;MySQL 8.4 (require_secure_transport = ON)&quot;]
+        DATA[(&quot;stations, station_status, trips,&lt;br/&gt;rejected_messages, ingest_log&quot;)]
+        PROFILES[(&quot;station_clusters,&lt;br/&gt;trip_profiles, k_choice&quot;)]
+        VIEW[&quot;v_data_quality&lt;br/&gt;(view over the 3 data tables)&quot;]
+        DATA --&gt; VIEW
+    end
+
+    init --&gt; mysql
+    PROC[&quot;Processor&quot;] -- &quot;SELECT, INSERT, UPDATE, DELETE&quot; --&gt; DATA
+    ML[&quot;ML&quot;] -- &quot;SELECT&quot; --&gt; DATA
+    ML -- &quot;SELECT, INSERT, DELETE&quot; --&gt; PROFILES
+    NR[&quot;Node-RED&quot;] -- &quot;SELECT only&quot; --&gt; DATA
+    NR -- &quot;SELECT only&quot; --&gt; PROFILES
+    NR -- &quot;SELECT only&quot; --&gt; VIEW
+</pre></section><section><h3>08 · DER: todas as tabelas e colunas (tracejado = sem FK)</h3><pre class="mermaid">erDiagram
+    stations ||--o{ station_status : &quot;FK: reports its state&quot;
+    stations ||--o{ station_clusters : &quot;FK: one profile per assignment&quot;
+    trips ||--o| trip_profiles : &quot;FK: profile (ON DELETE CASCADE)&quot;
+    stations |o..o{ trips : &quot;start_station_id (no FK)&quot;
+    stations |o..o{ trips : &quot;end_station_id (no FK)&quot;
+    stations |o..o{ rejected_messages : &quot;station_id, best effort (no FK)&quot;
+
+    stations {
+        varchar station_id PK
+        char station_uuid UK
+        varchar name
+        double lat
+        double lon
+        smallint capacity
+        varchar city
+    }
+    station_status {
+        bigint id PK
+        bigint seq UK &quot;idempotent insert&quot;
+        varchar station_id FK
+        datetime ts &quot;event time&quot;
+        smallint num_bikes_available &quot;includes e-bikes&quot;
+        smallint num_ebikes_available
+        smallint num_bikes_disabled
+        smallint num_docks_available
+        smallint num_docks_disabled
+        tinyint is_installed
+        tinyint is_renting
+        tinyint is_returning
+        enum quality_flag &quot;OK, NEGATIVE_COUNT, EBIKES_GT_BIKES, OVER_CAPACITY&quot;
+        enum source &quot;stage1 or mqtt&quot;
+    }
+    trips {
+        varchar trip_id PK &quot;ride_id&quot;
+        enum rideable_type &quot;classic_bike or electric_bike&quot;
+        enum member_casual
+        datetime started_at
+        datetime ended_at &quot;NULL while open&quot;
+        int duration_s
+        varchar start_station_id &quot;no FK&quot;
+        varchar start_station_name
+        varchar end_station_id &quot;no FK&quot;
+        varchar end_station_name
+        double start_lat
+        double start_lng
+        double end_lat
+        double end_lng
+        double distance_km &quot;Haversine&quot;
+        double energy_kwh &quot;e-bikes only&quot;
+        decimal cost_usd
+        enum quality_flag &quot;NULL while open&quot;
+        enum source &quot;of the trip_ended message&quot;
+        bigint seq_start
+        bigint seq_end
+    }
+    station_clusters {
+        varchar station_id PK, FK
+        datetime trained_at PK &quot;event time of the assignment&quot;
+        tinyint cluster &quot;usage profile id&quot;
+        tinyint k
+        double silhouette
+        varchar profile &quot;usage&quot;
+        varchar oper_profile
+        varchar rhythm_profile
+        datetime model_at &quot;end of the training data&quot;
+        json features &quot;with the anomaly score&quot;
+    }
+    trip_profiles {
+        varchar trip_id PK, FK
+        tinyint profile_id
+        varchar profile &quot;NULL if not profiled&quot;
+        datetime model_at
+    }
+    k_choice {
+        datetime trained_at PK
+        varchar model PK &quot;usage, oper, rhythm, trip&quot;
+        varchar algorithm PK &quot;kmeans&quot;
+        tinyint k PK
+        double inertia &quot;elbow&quot;
+        double silhouette
+        double stability &quot;adjusted Rand index&quot;
+        double min_share
+        boolean valid
+        boolean chosen
+        varchar reason &quot;silhouette or elbow&quot;
+    }
+    rejected_messages {
+        bigint id PK
+        datetime received_at &quot;processor clock, UTC&quot;
+        enum source
+        varchar topic
+        varchar msg_type
+        bigint seq
+        varchar station_id &quot;no FK&quot;
+        datetime event_ts
+        enum reason &quot;OVERSIZE, INVALID_JSON, ...&quot;
+        varchar detail
+        blob payload &quot;raw bytes, for audit&quot;
+        char payload_sha256 &quot;UK with reason&quot;
+    }
+    ingest_log {
+        varchar dataset PK
+        char sha256
+        int messages
+        datetime completed_at &quot;stage 1 loaded once&quot;
+    }
+    v_data_quality {
+        varchar station_id
+        varchar origin &quot;station_status, trips or rejected_messages&quot;
+        varchar issue &quot;quality_flag or reason&quot;
+        bigint occurrences
+        datetime first_seen
+        datetime last_seen
+    }
+    station_status ||..o{ v_data_quality : &quot;VIEW: flags not OK&quot;
+    trips ||..o{ v_data_quality : &quot;VIEW: flags not OK, by start station&quot;
+    rejected_messages ||..o{ v_data_quality : &quot;VIEW: by reason&quot;
+</pre></section><h2 id="processor">Processor</h2><section><h3>09 · Caminho de uma mensagem (T1 a T4, filas)</h3><pre class="mermaid">flowchart TB
+    subgraph load[&quot;(1) Data loading&quot;]
+        FILE[&quot;stage1_offline.jsonl&lt;br/&gt;bootstrap.py, once&quot;]
+        MQTT[&quot;MQTT status/+, trips/*&lt;br/&gt;listener.py (T1), QoS 1, persistent session&quot;]
+    end
+    FILE --&gt; RAW[[&quot;raw queue&quot;]]
+    MQTT --&gt; RAW
+
+    subgraph store[&quot;(2) Database&quot;]
+        RAW --&gt; WORKER{&quot;Workers T2 x WORKER_THREADS (worker.py)&lt;br/&gt;size, JSON, type, fields, topic, station&quot;}
+        WORKER -- &quot;cannot fit a table&quot; --&gt; REJ[&quot;rejected row&lt;br/&gt;reason: INVALID_JSON, UNKNOWN_STATION, ...&quot;]
+        WORKER -- &quot;valid&quot; --&gt; CALC[&quot;calc.py: distance, kWh, cost&lt;br/&gt;quality_flag (first match wins)&quot;]
+        REJ --&gt; CLEAN[[&quot;clean queue&quot;]]
+        CALC --&gt; CLEAN
+        CLEAN --&gt; WRITER[&quot;Writer T3 (writer.py), the only MySQL writer&lt;br/&gt;batch of 500 rows or 0.5 s, one transaction,&lt;br/&gt;idempotent; retried if MySQL is down&quot;]
+        WRITER --&gt; DB[(&quot;MySQL&lt;br/&gt;station_status, trips,&lt;br/&gt;rejected_messages&quot;)]
+    end
+
+    subgraph out[&quot;(3) ML calls and (4) dashboard updates&quot;]
+        WRITER -- &quot;station state changed&quot; --&gt; STATUS[&quot;internal/status/&amp;lt;id&amp;gt;&lt;br/&gt;QoS 1, retained&quot;]
+        WRITER -- &quot;live numbers, at most once per second&quot; --&gt; COUNTERS[&quot;counters.py snapshot&quot;]
+        COUNTERS --&gt; SCHED[&quot;Scheduler T4 (scheduler.py)&lt;br/&gt;every SUMMARY_INTERVAL_S (2 s)&quot;]
+        SCHED --&gt; SUMMARY[&quot;internal/live_summary&quot;]
+        SCHED -- &quot;every 6 h of event time&quot; --&gt; ML[&quot;ml_client.py: POST /assign&lt;br/&gt;HTTPS to the ML service&quot;]
+    end
+
+    STATUS --&gt; BROKER{{&quot;Broker, then Node-RED&quot;}}
+    SUMMARY --&gt; BROKER
+</pre></section><section><h3>10 · Arranque e paragem</h3><pre class="mermaid">sequenceDiagram
+    participant Main as main.py
+    participant DB as MySQL
+    participant Threads as Writer + Workers
+    participant ML as ML service
+
+    Main-&gt;&gt;DB: ingest_log: is stage 1 (same SHA-256) loaded?
+    alt not loaded yet
+        Main-&gt;&gt;DB: insert the 83 stations (stations.json)
+    end
+    Main-&gt;&gt;Threads: start the Writer, then the Workers
+    alt not loaded yet
+        Main-&gt;&gt;Threads: feed every line of stage 1 (raw queue)
+        Threads-&gt;&gt;DB: validated rows, in batches
+        Main-&gt;&gt;DB: ingest_log row (once everything is committed)
+    end
+    Main-&gt;&gt;Main: start the Listener (MQTT) and the Scheduler
+    opt stage 1 just loaded, or no profiles yet
+        Main-)ML: POST /train (in the background)
+    end
+    Note over Main: logs Processor ready (scripts/run.sh waits for it)
+    Note over Main,Threads: SIGTERM: disconnect MQTT, empty the queues (max 15 s), stop the threads
+</pre></section><section><h3>11 · Threads e filas (PLAN.md)</h3><pre class="mermaid">flowchart LR
+    B[&quot;Main / Bootstrap&lt;br/&gt;stage 1, once&quot;] --&gt; RQ[[&quot;raw queue&quot;]]
+    T1[&quot;T1 Listener&lt;br/&gt;MQTT/TLS&quot;] --&gt; RQ
+    RQ --&gt; W1[&quot;T2 Worker 1&quot;]
+    RQ --&gt; W2[&quot;T2 Worker N&quot;]
+    W1 --&gt; CQ[[&quot;clean queue&quot;]]
+    W2 --&gt; CQ
+    CQ --&gt; T3[&quot;T3 Writer&lt;br/&gt;only DB connection&quot;]
+    T3 --&gt; DB[(&quot;MySQL&quot;)]
+    T3 -. &quot;snapshot&quot; .-&gt; T4[&quot;T4 Scheduler&quot;]
+    T3 -- &quot;internal/status/&amp;lt;id&amp;gt;&quot; --&gt; BRK{{&quot;Mosquitto&quot;}}
+    T4 -- &quot;live_summary&quot; --&gt; BRK
+    T4 -- &quot;POST /train, /assign&quot; --&gt; ML[&quot;ml&quot;]
+</pre></section><section><h3>12 · Flags de qualidade por fonte (stage 1 vs MQTT)</h3><img src="12-processor-flags-qualidade.png"></section><section><h3>13 · Custo e energia das viagens (0 diferenças com calc.py)</h3><img src="13-processor-custo-energia.png"></section><h2 id="ml">ML</h2><section><h3>14 · Como funciona: /train e /assign</h3><pre class="mermaid">flowchart TB
+    PROC[&quot;Processor (scheduler.py)&quot;] -- &quot;POST /train&lt;br/&gt;once, after stage 1&quot; --&gt; TRAIN
+    PROC -- &quot;POST /assign&lt;br/&gt;every 6 h of event time&quot; --&gt; ASSIGN
+
+    subgraph api[&quot;main.py: Flask over HTTPS, one job at a time (a second one gets 409)&quot;]
+        TRAIN[&quot;train()&quot;]
+        ASSIGN[&quot;assign()&quot;]
+    end
+
+    subgraph training[&quot;Training (service.py)&quot;]
+        T1[&quot;data.py: stage 1 trips and status&lt;br/&gt;from MySQL (7 days)&quot;] --&gt; T2[&quot;station features (station_profiles.py)&lt;br/&gt;trip features (trip_profiles.py)&quot;]
+        T2 --&gt; T3[&quot;K-Means for each model, k = 2 to ML_K_MAX:&lt;br/&gt;k chosen from the data (choose_k.py),&lt;br/&gt;profiles named from their features (names.py)&quot;]
+    end
+
+    subgraph assignment[&quot;Assignment (service.py)&quot;]
+        A1[&quot;data.py: the last 7 days of event time&quot;] --&gt; A2[&quot;station features&quot;]
+        A2 --&gt; A3[&quot;profile of each station&lt;br/&gt;with the saved models (no refit)&quot;]
+        A2 --&gt; A4[&quot;anomalies.py: Isolation Forest (5 %)&quot;]
+        A5[&quot;new completed trips&quot;] --&gt; A6[&quot;trip profile of each trip&quot;]
+    end
+
+    TRAIN --&gt; T1
+    T3 --&gt; SAVE[(&quot;models.py: joblib files&lt;br/&gt;ml_models volume&quot;)]
+    T3 --&gt; KC[(&quot;k_choice&lt;br/&gt;measures of every k tested&quot;)]
+    T3 -- &quot;then the first assignment&quot; --&gt; ASSIGN
+    ASSIGN --&gt; A1
+    ASSIGN --&gt; A5
+    SAVE -. &quot;load&quot; .-&gt; A3
+    SAVE -. &quot;load&quot; .-&gt; A6
+    A3 --&gt; SC[(&quot;station_clusters&lt;br/&gt;one set of rows per assignment&quot;)]
+    A4 --&gt; SC
+    A6 --&gt; TP[(&quot;trip_profiles&quot;)]
+    SC --&gt; NR[&quot;Node-RED reads them from MySQL&lt;br/&gt;(Station Profiles page)&quot;]
+    KC -.-&gt; NR
+</pre></section><h2 id="node-red-dashboard">Node-RED (dashboard)</h2><section><h3>15 · Como funciona</h3><pre class="mermaid">flowchart LR
+    BROKER{{&quot;Broker&lt;br/&gt;internal/# only&quot;}}
+    DB[(&quot;MySQL&lt;br/&gt;read-only user, TLS&quot;)]
+
+    subgraph nr[&quot;Node-RED (data/flows.json; settings.js: HTTPS, editor login)&quot;]
+        LIVE[&quot;Live Operations&lt;br/&gt;KPIs, 24 h trends, alarms,&lt;br/&gt;occupancy tiles&quot;]
+        PROFILES[&quot;Station Profiles&lt;br/&gt;map, usage, operation and&lt;br/&gt;rhythm profiles, anomalies,&lt;br/&gt;profile changes&quot;]
+        HIST[&quot;Historical Analytics&lt;br/&gt;volume, energy, revenue,&lt;br/&gt;station table, filters&quot;]
+        HEALTH[&quot;System Health&lt;br/&gt;broker, database, live feed,&lt;br/&gt;ML, data quality&quot;]
+        LIVE -- &quot;link: feed and broker state&quot; --&gt; HEALTH
+    end
+
+    BROKER -- &quot;internal/live_summary (every 2 s)&quot; --&gt; LIVE
+    BROKER -- &quot;internal/status/&amp;lt;id&amp;gt; (retained)&quot; --&gt; LIVE
+    BROKER -- &quot;internal/status/&amp;lt;id&amp;gt; (retained)&quot; --&gt; PROFILES
+    DB -- &quot;every 10 s&quot; --&gt; LIVE
+    DB -- &quot;every 30 and 60 s&quot; --&gt; PROFILES
+    DB -- &quot;every 60 s and on Apply&quot; --&gt; HIST
+    DB -- &quot;every 10 and 30 s&quot; --&gt; HEALTH
+    nr -- &quot;HTTPS NODERED_PORT/ui&quot; --&gt; USER[&quot;Operator&#x27;s browser&quot;]
+</pre></section><section><h3>16 · Dentro de cada página do dashboard (timer ou MQTT, SQL, MySQL, widgets)</h3><pre class="mermaid">flowchart LR
+    TRIGGER[&quot;inject (timer)&lt;br/&gt;or mqtt in&quot;] --&gt; SQL[&quot;function:&lt;br/&gt;SQL in msg.topic,&lt;br/&gt;parameters in msg.payload&quot;]
+    SQL --&gt; MYSQL[&quot;Stackhero-MySQL&lt;br/&gt;(TLS)&quot;]
+    MYSQL --&gt; SHAPE[&quot;function:&lt;br/&gt;rows to chart / table data&quot;]
+    SHAPE --&gt; UI[&quot;dashboard widgets&lt;br/&gt;(ui_chart, ui_template, worldmap, ...)&quot;]
+    TRIGGER -. &quot;live values (no SQL)&quot; .-&gt; SHAPE
+</pre></section><section><h3>17 · Ecrã Historical (figura do relatório)</h3><img src="17-dashboard-historical.png"></section></main>
+<script>mermaid.initialize({startOnLoad:true, theme:'default'});</script></body></html>
